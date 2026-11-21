@@ -6,6 +6,17 @@ Re use old devices as headsup display &amp; multifunctional clocks
 
 **One-line description.** Turn spare phones and tablets into clocks, photo frames, and information displays you control from another device.
 
+## Run the clock locally
+
+Use Node.js 24 or later and run `npm ci` followed by `npm run dev`. Open
+`/control` to customise the clock and `/display` to show it full-screen.
+Settings are stored in the current browser and shared by same-origin tabs.
+The clock uses the display device's local time. This initial release needs
+no environment variables or database connection.
+
+Run `npm test` for the clock tests and `npm run build` for TypeScript and
+the production build.
+
 ## Start here in the next session
 
 The owner selected **Neon, GitHub, and Vercel** and wants to stay on free plans without adding payment details. Start with a web app for personal use and a few friends. The owner plans to create the GitHub repository and will provide its URL. This handoff does not record any app implementation, repository creation, or cloud provisioning.
