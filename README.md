@@ -9,10 +9,18 @@ Re use old devices as headsup display &amp; multifunctional clocks
 ## Run the clock locally
 
 Use Node.js 24 or later and run `npm ci` followed by `npm run dev`. Open
-`/control` to customise the clock and `/display` to show it full-screen.
-Settings are stored in the current browser and shared by same-origin tabs.
-The clock uses the display device's local time. This initial release needs
-no environment variables or database connection.
+`/control` to configure the clock. The local clock stores its settings in
+the current browser and shares them with the plain `/display` route.
+
+For saved displays, apply `migrations/001_display_instances.sql` to a Neon
+development branch and set its pooled `DATABASE_URL` in `.env.local`.
+Create a named display, then use the display selector to switch between
+instances. Each list belongs to the controller browser session. Keep that
+browser's site data to retain access. Open the copied display link on a
+spare device. Anyone with that link can view its clock settings. Saving in
+the controller updates the database. A display loads settings once on
+open or refresh and keeps rendering the last loaded layout if it loses
+connectivity.
 
 Run `npm test` for the clock tests and `npm run build` for TypeScript and
 the production build.

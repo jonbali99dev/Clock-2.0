@@ -18,10 +18,12 @@
   "homepage": "https://github.com/jonbali99dev/Clock-2.0#readme",
   "private": true,
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2",
