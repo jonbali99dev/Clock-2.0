@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseSettings } from './clock.ts';
-import { departureChange, transitOptions, transitProfileForAlarm, transitWidgetActive, widgetDepartures } from './transit.ts';
+import { departureChange, nextTransitDepartures, routeCodes, transitProfileForAlarm, transitWidgetActive } from './transit.ts';
 import { readDepartures, sydneyTime } from '../server/transit.ts';
 
 const time = Date.parse('2026-11-22T06:00:00Z');
@@ -9,13 +9,12 @@ const service = (route, minutes, destination = 'City') => ({
   route, mode: 'Bus', destination, scheduled: time + minutes * 60_000, estimated: null,
 });
 
-test('shows the next departure and a catchable backup in the same direction', () => {
+test('finds the next departure for each route and respects the destination filter', () => {
   const departures = [service('333', 12, 'Bondi'), service('333', 2), service('333', 3),
     service('333', 15), service('380', 8)];
-  const rows = transitOptions(departures, ['333', '380'], '', 5, time);
-  assert.deepEqual(rows.map(row => [row.next.scheduled, row.backup?.scheduled]),
-    [[time + 120_000, time + 900_000], [time + 480_000, undefined]]);
-  assert.equal(transitOptions(departures, ['333'], 'bondi', 5, time)[0].next.destination, 'Bondi');
+  const rows = nextTransitDepartures(departures, ['333', '380'], '', time);
+  assert.deepEqual(rows.map(row => row.scheduled), [time + 120_000, time + 480_000]);
+  assert.equal(nextTransitDepartures(departures, ['333'], 'bondi', time)[0].destination, 'Bondi');
 });
 
 test('flags early and late estimates only beyond three minutes', () => {
@@ -88,8 +87,10 @@ test('the standalone widget limits cards to two routes and follows the selected 
   assert.equal(transit.widget.routes, '333, 304');
   assert.ok(transitWidgetActive(transit.widget,new Date(2026,10,22,8)));
   assert.ok(!transitWidgetActive(transit.widget,new Date(2026,10,22,10)));
-  const rows = widgetDepartures([service('333',8),service('333',1),service('333',4),service('333',11),
-    service('304',2),service('352',3)], ['333','304','352'], '', time);
-  assert.deepEqual(rows.map(row => row.map(x=>x.route)), [['333','333','333'],['304']]);
-  assert.equal(rows[0][0].scheduled,time+60_000);
+  assert.equal(transit.widget.walk, null);
+  assert.equal(parseSettings('{"transit":{"widget":{"walk":7}}}').transit.widget.walk, 7);
+  const rows = nextTransitDepartures([service('333',8),service('333',1),service('333',4),service('333',11),
+    service('304',2),service('352',3)], routeCodes(transit.widget.routes), '', time);
+  assert.deepEqual(rows.map(row => row.route), ['333','304']);
+  assert.equal(rows[0].scheduled,time+60_000);
 });

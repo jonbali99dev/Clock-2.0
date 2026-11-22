@@ -245,10 +245,6 @@ button:disabled { opacity: .55; cursor: default; }
 /* Display overlays */
 .clock-status { display: flex; align-items: center; justify-content: center; gap: .6em; font-size: .14em; line-height: 1.3; margin-top: .55em; }
 .clock-status button { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 50%; min-width: 26px; min-height: 26px; padding: 0 .28em; }
-.transit-status { display: grid; gap: .35em; margin: .45em auto 0; padding-inline: .5em; max-width: 32em;
-  font-size: clamp(13px, 2.3vmin, 26px); line-height: 1.22; font-variant-numeric: tabular-nums; }
-.transit-tagline { font-size: .86em; opacity: .76; }
-.transit-disruption { color: #ff7777; font-weight: 700; }
 .sound-control { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .sound-control strong { min-width: 64px; text-align: center; }
 .flight-location-actions { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -306,7 +302,7 @@ button:disabled { opacity: .55; cursor: default; }
   padding: .6em;
   padding: clamp(9px, 3.6cqi, 28px);
   border-radius: .55em;
-  background: #211d27b8;
+  background: #201c26ed;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
@@ -315,14 +311,18 @@ button:disabled { opacity: .55; cursor: default; }
   min-height: min(31cqi, 26vh);
   gap: .12em;
 }
-.weather-values strong { font-size: 1.35em; white-space: nowrap; }
-.weather-values span, .weather-values small, .weather-advice span { font-size: .85em; color: #eee5de; }
+.weather-values strong {
+  font-size: 1.6em; font-size: min(1.72em, 10.5cqi);
+  line-height: 1.05; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -.035em;
+}
+.weather-values span, .weather-values small, .weather-advice span { font-size: .85em; color: #f2e8de; }
+.weather-values .weather-unit { font-size: .52em; letter-spacing: 0; }
 .weather-conditions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .45em;
-  padding: .55em .65em;
+  gap: .32em;
+  padding: .5em .52em;
   overflow-x: auto;
   white-space: nowrap;
   font-size: clamp(12px, 2.4vmin, 24px);
@@ -330,7 +330,9 @@ button:disabled { opacity: .55; cursor: default; }
   font-variant-numeric: tabular-nums;
 }
 .weather-conditions span { color: #eee5de; }
-.weather-conditions b { color: #fff; }
+.weather-conditions > strong { font-size: 1.1em; }
+.weather-conditions b { color: #fff; font-size: 1.22em; }
+.weather-conditions > span:last-child { font-size: .91em; }
 .weather-display.weather-left { margin-left: max(var(--weather-gutter), env(safe-area-inset-left)); }
 .weather-display.weather-right { margin-right: max(var(--weather-gutter), env(safe-area-inset-right)); }
 .rain-times-compact { display: none; }
@@ -421,7 +423,7 @@ button:disabled { opacity: .55; cursor: default; }
 }
 .preview-stage { position: absolute; inset: 0 auto auto 0; transform-origin: top left; font-size: 76px; }
 .preview-portrait .preview-stage { font-size: 64px; }
-.preview-stage .transit-status, .preview-stage .transit-widget { font-size: 14px; }
+.preview-stage .transit-cards { font-size: 15px; }
 .preview-stage .clock-layout.with-weather { font-size: 56px; }
 .preview-stage .clock-layout.with-weather > .weather-display {
   align-content: safe center;
@@ -455,17 +457,27 @@ button:disabled { opacity: .55; cursor: default; }
 
 .transit-alarm-options { display: grid; gap: 7px; }
 .transit-alarm-options small { color: var(--muted); }
-.transit-widget {
-  display: flex; justify-content: center; gap: .45em; margin: .55em auto 0; padding-inline: .4em;
-  font-size: clamp(12px, 2.3vmin, 23px); line-height: 1.15; font-variant-numeric: tabular-nums;
+.transit-cards {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-content: center; gap: .42em;
+  width: 12em; max-width: 100%; margin: .55em auto 0;
+  color: #fff8f1; font-size: clamp(15px, 3.1vmin, 29px); line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
-.transit-widget-card {
-  display: grid; grid-template-columns: 2.6em minmax(0, 1fr); align-items: center; gap: .45em;
-  flex: 0 1 auto; width: 10.5em; min-width: 0; padding: .5em .6em; text-align: left;
-  border-radius: .6em; color: #fff7ef; background: #211d27db;
+.transit-cards[data-multiple="true"] { width: 25em; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.transit-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .55em;
+  min-width: 0; padding: .55em; text-align: left; border-radius: .55em; background: #1f1b25f2;
 }
-.transit-widget-icon { display: block; width: 100%; color: #e6d8ce; }
-.transit-widget-text { display: grid; gap: .13em; min-width: 0; }
-.transit-widget-route { font-size: .8em; font-weight: 650; overflow-wrap: anywhere; }
-.transit-widget-text > strong { font-size: 1.2em; white-space: nowrap; }
-.transit-widget-later { color: #e3d7cd; opacity: .75; font-size: .7em; }
+.transit-card-countdown {
+  display: grid; gap: .02em; min-width: 1.05em; text-align: center;
+  font-size: 2.2em; line-height: .92; letter-spacing: -.05em;
+}
+.transit-card-countdown small { font-size: .35em; font-weight: 650; letter-spacing: 0; color: #f2e8de; }
+.transit-card-details { display: grid; gap: .24em; min-width: 0; }
+.transit-card-route, .transit-card-departure { display: flex; align-items: baseline; flex-wrap: wrap; gap: .18em .36em; }
+.transit-card-route strong { font-size: 1.15em; overflow-wrap: anywhere; }
+.transit-card-route span { font-size: .85em; color: #f2e8de; white-space: nowrap; }
+.transit-card-departure time { font-size: 1.05em; font-weight: 650; white-space: nowrap; }
+.transit-card-change { padding: .12em .28em; border-radius: .28em; background: #581f2a; color: #ffb7be;
+  font-size: .78em; font-weight: 700; white-space: nowrap; }
+.transit-cards-status { color: #fff8f1; background: #1f1b25f2; border-radius: .45em; padding: .4em .55em; }

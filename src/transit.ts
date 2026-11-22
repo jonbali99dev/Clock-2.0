@@ -10,7 +10,7 @@ export type TransitProfile = TransitSource & {
   walk: number;
   duration: number;
 };
-export type TransitWidgetSettings = TransitSource & { enabled: boolean; scheduled: boolean; period: Period };
+export type TransitWidgetSettings = TransitSource & { enabled: boolean; scheduled: boolean; period: Period; walk: number | null };
 export type TransitSettings = { enabled: boolean; profiles: TransitProfile[]; widget: TransitWidgetSettings };
 export type TransitLine = { route: string; mode: Departure['mode']; destinations: string[] };
 export const maxTransitProfiles = 8;
@@ -73,6 +73,7 @@ export function transitFrom(value: unknown): TransitSettings {
   return { enabled: row?.enabled === true, profiles: [...profiles.values()], widget: {
     ...transitSourceFrom(widget, maxWidgetRoutes), enabled: widget?.enabled === true, scheduled: widget?.scheduled === true,
     period: periodFrom(widget?.period),
+    walk: typeof widget?.walk === 'number' && Number.isFinite(widget.walk) ? bounded(widget.walk, 0, 60, 0) : null,
   } };
 }
 
@@ -102,28 +103,13 @@ export function departureChange(service: Departure) {
   return { minutes: Math.ceil(Math.abs(delta) / 60_000), early: delta < 0, severe: Math.abs(delta) > 180_000 };
 }
 
-function upcomingDepartures(departures: Departure[], routes: string[], destination: string, now: number) {
+export function nextTransitDepartures(departures: Departure[], routes: string[], destination: string, now: number) {
   const direction = destination.trim().toLowerCase();
-  return departures.filter(service =>
+  const upcoming = departures.filter(service =>
     routes.includes(service.route) && departureTime(service) >= now && service.destination.toLowerCase().includes(direction)
   ).sort((a, b) => departureTime(a) - departureTime(b));
-}
-
-export function widgetDepartures(departures: Departure[], routes: string[], destination: string, now: number) {
-  const selected = routes.slice(0, maxWidgetRoutes);
-  const upcoming = upcomingDepartures(departures, selected, destination, now);
-  return selected.map(route => upcoming.filter(service => service.route === route).slice(0, 3)).filter(row => row.length);
-}
-
-export function transitOptions(departures: Departure[], routes: string[], destination: string, walk: number, now: number) {
-  const eligible = upcomingDepartures(departures, routes, destination, now);
   return routes.flatMap(route => {
-    const next = eligible.find(service => service.route === route);
-    if (!next) return [];
-    const backup = eligible.find(service =>
-      service.route === route && service.mode === next.mode && service.destination === next.destination &&
-      departureTime(service) > departureTime(next) && departureTime(service) >= now + walk * 60_000
-    );
-    return [{ next, backup }];
-  }).sort((a, b) => departureTime(a.next) - departureTime(b.next));
+    const next = upcoming.find(service => service.route === route);
+    return next ? [next] : [];
+  });
 }

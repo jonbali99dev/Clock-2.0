@@ -23,7 +23,8 @@ export function WeatherDisplay({ settings, now, visible, shadow, onClose }: {
 
   if (!visible || settings.lat === null || settings.lon === null) return null;
   const forecast = result?.key === key ? result.forecast : undefined;
-  const degrees = (value: number) => Math.round(settings.units === 'f' ? value * 9 / 5 + 32 : value) + '°' + settings.units.toUpperCase();
+  const degrees = (value: number) => Math.round(settings.units === 'f' ? value * 9 / 5 + 32 : value);
+  const unit = '°' + settings.units.toUpperCase();
   const uv = forecast?.uv;
   const hour = (time: number) => String(time).padStart(2, '0');
   const rain = forecast?.rain;
@@ -36,9 +37,9 @@ export function WeatherDisplay({ settings, now, visible, shadow, onClose }: {
       </strong></div>
       {forecast ? <>
         <div className="weather-values">
-          <div><span>High</span><strong>{degrees(forecast.high)}</strong></div>
-          <div><span>Low</span><strong>{degrees(forecast.low)}</strong></div>
-          <div><span>UV index</span><strong>{uv == null ? '—' : uv.toFixed(1)}</strong>{uvLevel && <small>{uvLevel}</small>}</div>
+          <div><span>High</span><strong>{degrees(forecast.high)}<small className="weather-unit">{unit}</small></strong></div>
+          <div><span>Low</span><strong>{degrees(forecast.low)}<small className="weather-unit">{unit}</small></strong></div>
+          <div><span>UV</span><strong>{uv == null ? '—' : uv.toFixed(1)}</strong>{uvLevel && <small>{uvLevel}</small>}</div>
         </div>
         <div className="weather-conditions">
           <strong>{weatherLabel(forecast.code)}</strong>
