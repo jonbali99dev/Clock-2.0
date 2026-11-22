@@ -1,3 +1,4 @@
+import { TransitControls } from './transit-controls';
 import { FlightControls } from './flight-controls';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -53,7 +54,7 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
   const [previewWithoutPhotos, setPreviewWithoutPhotos] = useState(false);
-  const [open, setOpen] = useState({ clock: true, photos: true, alarms: true, weather: true, flights: true, dimmer: true });
+  const [open, setOpen] = useState({ clock: true, photos: true, alarms: true, weather: true, flights: true, dimmer: true, transit: true });
   const expanded = Object.values(open).some(Boolean);
   const toggle = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: !current[key] }));
   const show = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: true }));
@@ -159,7 +160,7 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
       </section>
       <form className="settings" onSubmit={save}>
         <header className="panel-heading"><h2>Display setup</h2><div className="setup-actions">
-          <button type="button" className="reset" disabled={busy} onClick={() => setOpen({ clock: !expanded, photos: !expanded, alarms: !expanded, weather: !expanded, flights: !expanded, dimmer: !expanded })}>{expanded ? 'Collapse all' : 'Expand all'}</button>
+          <button type="button" className="reset" disabled={busy} onClick={() => setOpen({ clock: !expanded, photos: !expanded, alarms: !expanded, weather: !expanded, flights: !expanded, dimmer: !expanded, transit: !expanded })}>{expanded ? 'Collapse all' : 'Expand all'}</button>
           <button type="button" className="reset" disabled={busy} onClick={() => update(defaults)}>Reset</button>
         </div></header>
         <fieldset className="fields" disabled={busy}>
@@ -253,6 +254,11 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
               .filter(alarm => alarm.enabled).map(alarm => alarm.time).sort().join(' · ') || 'No alarms enabled'}</small></div></footer>}>
             <AlarmControls settings={settings.alarms} change={alarms => update({ alarms })} />
           </Feature>
+          {!local && <Feature title="Transit after alarm" enabled={settings.transit.enabled} open={open.transit} onOpen={() => toggle('transit')}
+            onToggle={enabled => { update({ transit: { ...settings.transit, enabled } }); if (enabled) show('transit'); }}>
+            <TransitControls settings={settings.transit} alarms={settings.alarms.items}
+              change={patch => update({ transit: { ...settings.transit, ...patch } })} />
+          </Feature>}
           <Feature title="Weather" enabled={settings.weather.enabled} open={open.weather} onOpen={() => toggle('weather')}
             onToggle={enabled => { update({ weather: { ...settings.weather, enabled } }); if (enabled) show('weather'); }}
             timing={settings.weather.scheduled && <PeriodControl title="Weather" value={settings.weather.period}
