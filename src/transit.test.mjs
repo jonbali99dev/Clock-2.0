@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseSettings } from './clock.ts';
-import { departureChange, transitOptions } from './transit.ts';
+import { departureChange, transitOptions, transitProfileForAlarm } from './transit.ts';
 import { readDepartures, sydneyTime } from '../server/transit.ts';
 
 const time = Date.parse('2026-11-22T06:00:00Z');
@@ -29,15 +29,41 @@ test('saved clocks default to transit off and preserve normalized transit settin
   assert.equal(parseSettings('{}').transit.enabled, false);
   const configured = parseSettings(JSON.stringify({ transit: { enabled: true, stop: { id: '10101331', name: 'Airport', platform: false },
     routes: 't1, 333, T1', walk: 7, duration: 45 } })).transit;
-  assert.equal(configured.routes, 'T1, 333');
-  assert.equal(configured.walk, 7);
+  assert.equal(configured.profiles[0].routes, 'T1, 333');
+  assert.equal(configured.profiles[0].walk, 7);
 });
 
 test('normalizes TfNSW departure events and Sydney search time', () => {
   const stop = { departureTimePlanned: '2026-11-22T06:09:00Z', departureTimeEstimated: '2026-11-22T06:07:00Z',
-    transportation: { number: 'T1', product: { class: 1, name: 'Sydney Trains' }, destination: { name: 'City' } } };
+    transportation: { number: 'T1 North Shore & Western Line', disassembledName: 'T1', product: { class: 1, name: 'Sydney Trains' }, destination: { name: 'City' } } };
   assert.deepEqual(readDepartures([stop, { ...stop, isCancelled: true }, stop, {}]), [{
     route: 'T1', mode: 'Train', destination: 'City', scheduled: time + 540_000, estimated: time + 420_000,
   }]);
   assert.deepEqual(sydneyTime(new Date('2026-11-21T13:30:00Z')), { itdDate: '20261122', itdTime: '0030' });
+});
+
+test('reads short route codes when TfNSW supplies a long or empty number field', () => {
+  const event = (number, disassembledName, product) => ({
+    departureTimePlanned: '2026-11-22T06:09:00Z',
+    transportation: { number, disassembledName, product },
+  });
+  assert.deepEqual(readDepartures([
+    event('', '333', {class: 5}),
+    event('T8 Airport & South Line', undefined, {class: 1}),
+    event('BMT Blue Mountains Line', 'BMT', {class: 1}),
+  ]).map(service => service.route), ['333', 'T8', 'BMT']);
+});
+
+test('selects the configured setup for the ringing alarm, with an all-alarm fallback', () => {
+  const stop = { id: '10101331', name: 'Airport', platform: false };
+  const transit = parseSettings(JSON.stringify({transit:{enabled:true, profiles:[
+    {id:'fallback',stop,routes:'380'},
+    {id:'weekday',stop,routes:'Bus 333 / b1',alarmId:'early'},
+    {id:'weekend',stop,routes:'Train t8',alarmId:'late'},
+    {id:'unfinished',stop,routes:'',alarmId:'other'},
+  ]}})).transit;
+  assert.equal(transitProfileForAlarm(transit, 'early').routes, '333, B1');
+  assert.equal(transitProfileForAlarm(transit, 'late').routes, 'T8');
+  assert.equal(transitProfileForAlarm(transit, 'other').id, 'fallback');
+  assert.equal(transitProfileForAlarm({...transit, enabled:false}, 'early'), undefined);
 });

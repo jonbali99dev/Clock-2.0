@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { remote } from './remote';
-import { departureChange, departureTime, routeCodes, transitOptions } from './transit';
-import type { Departure, TransitSettings } from './transit';
+import { departureChange, departureTime, routeCodes, transitOptions, transitStopParams } from './transit';
+import type { Departure, TransitProfile } from './transit';
 
-export function TransitDisplay({ settings, now }: { settings: TransitSettings; now: number }) {
+export function TransitDisplay({ settings, now }: { settings: TransitProfile; now: number }) {
   const [departures, setDepartures] = useState<Departure[]>();
   const [message, setMessage] = useState('');
   const routes = routeCodes(settings.routes);
   const params = new URLSearchParams({
-    stop: settings.stop?.id ?? '', routes: routes.join(','), platform: settings.stop?.platform ? '1' : '0',
+    ...(settings.stop ? transitStopParams(settings.stop) : {}), routes: routes.join(','),
   }).toString();
 
   useEffect(() => {
@@ -42,6 +42,9 @@ export function TransitDisplay({ settings, now }: { settings: TransitSettings; n
   }, [params]);
 
   const rows = transitOptions(departures ?? [], routes, settings.destination, settings.walk, now);
+  const empty = departures?.length && settings.destination.trim()
+    ? `No upcoming ${routes.join(', ')} departures matching “${settings.destination.trim()}”`
+    : `No upcoming ${routes.join(', ')} departures at this stop`;
   const inMinutes = (milliseconds: number) => Math.max(0, Math.ceil(milliseconds / 60_000));
 
   return <section className="transit-status" aria-label="Upcoming bus and train departures">
@@ -62,6 +65,6 @@ export function TransitDisplay({ settings, now }: { settings: TransitSettings; n
           {backup ? ` · Next ${backup.route} in ${inMinutes(departureTime(backup) - now)} min` : ' · No later service listed'}
         </div>
       </div>;
-    }) : <span className="transit-tagline">{message || (departures ? 'No matching departures' : 'Checking departures…')}</span>}
+    }) : <span className="transit-tagline">{message || (departures ? empty : 'Checking departures…')}</span>}
   </section>;
 }
