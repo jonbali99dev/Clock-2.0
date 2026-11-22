@@ -10,7 +10,7 @@ export function StandbyClock({ started, now, format, leave }: {
     <div className="standby-screen">
       <div role="button" tabIndex={0} data-tap="standby"
         aria-label={`${hour}:${minute} ${period}`.trim()}
-        aria-description="Double tap or press Enter to leave standby. Triple tap to refresh."
+        aria-description="Double tap or press Enter to leave standby. Triple tap to toggle dimming."
         className={`standby-clock ${standbyCorner(started, +now)}`} onKeyDown={keyboardAction(leave)}>
         {hour}:{minute}{period && <small>{period}</small>}
       </div>

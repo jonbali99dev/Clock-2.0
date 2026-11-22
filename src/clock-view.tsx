@@ -73,7 +73,7 @@ export function ClockView({
             }}>
               <div className={`time time--${appearance.layout}`} role={onStandby ? 'button' : 'img'} tabIndex={onStandby ? 0 : undefined}
                 onKeyDown={onStandby && keyboardAction(onStandby)}
-                aria-description={onStandby ? 'Double tap or press Enter for standby. Triple tap to refresh.' : undefined}
+                aria-description={onStandby ? 'Double tap or press Enter for standby. Triple tap to toggle dimming.' : undefined}
                 aria-label={`${hour}:${minute}${settings.seconds ? ':' + second : ''} ${period}`.trim()}>
                 <span aria-hidden="true">{hour}</span>
                 <span className="separator" aria-hidden="true">:</span>
@@ -83,10 +83,10 @@ export function ClockView({
                   {period && <span>{period}</span>}
                 </span>}
               </div>
-              {settings.date && <div className={`date${onWeather ? ' display-gesture' : ''}`}
-                role={onWeather ? 'button' : undefined} tabIndex={onWeather ? 0 : undefined} data-tap={onWeather ? 'date' : undefined}
-                title={onWeather ? 'Double tap to show weather forecast' : undefined}
-                aria-description={onWeather ? 'Double tap or press Enter to show the weather forecast.' : undefined}
+              {settings.date && <div className={`date${onStandby ? ' display-gesture' : ''}`}
+                role={onWeather ? 'button' : undefined} tabIndex={onWeather ? 0 : undefined} data-tap={onStandby ? 'date' : undefined}
+                title={onStandby ? 'Triple tap to refresh' : undefined}
+                aria-description={onWeather ? 'Double tap or press Enter for weather. Triple tap to refresh.' : undefined}
                 onKeyDown={onWeather && keyboardAction(onWeather)}>{date}</div>}
               {clockStatus && <div className="clock-status">{clockStatus}</div>}
             </div>

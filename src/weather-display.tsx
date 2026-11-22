@@ -25,7 +25,7 @@ export function WeatherDisplay({ settings, now, visible, shadow, onClose }: {
   const forecast = result?.key === key ? result.forecast : undefined;
   const degrees = (value: number) => Math.round(settings.units === 'f' ? value * 9 / 5 + 32 : value) + '°' + settings.units.toUpperCase();
   const uv = forecast?.uv;
-  const hour = (time: number) => String(time).padStart(2, '0') + ':00';
+  const hour = (time: number) => String(time).padStart(2, '0');
   const rain = forecast?.rain;
   const uvLevel = uv == null ? '' : uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
   return (
@@ -43,8 +43,10 @@ export function WeatherDisplay({ settings, now, visible, shadow, onClose }: {
         <div className="weather-conditions">
           <strong>{weatherLabel(forecast.code)}</strong>
           <span>Rain <b>{rain ? rain.peak + '%' : '—'}</b></span>
-          <span>{rain?.windows.length ? rain.windows.map(window => hour(window.start) + '–' + hour(window.end)).join(' · ')
-            : rain ? 'No rain expected' : 'Timing unavailable'}</span>
+          {rain?.windows.length ? <span>
+            <span className="rain-times-full">{rain.windows.map(({ start, end }) => `${hour(start)}:00–${hour(end)}:00`).join(' · ')}</span>
+            <span className="rain-times-compact">{rain.windows.map(({ start, end }) => `${hour(start)}–${hour(end)}h`).join(' · ')}</span>
+          </span> : <span>{rain ? 'No rain expected' : 'Timing unavailable'}</span>}
         </div>
         {settings.clothing && <div className="weather-advice"><span>What to wear</span>{clothingAdvice(forecast)}</div>}
       </> : <p role="status">{result?.key === key ? result.error : 'Loading forecast…'}</p>}

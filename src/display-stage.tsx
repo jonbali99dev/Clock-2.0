@@ -24,6 +24,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const [now, setNow] = useState(() => new Date());
   const [weatherUntil, setWeatherUntil] = useState(0);
   const [photoToggle, setPhotoToggle] = useState(0);
+  const [dimmerOverride, setDimmerOverride] = useState<boolean>();
   const [weatherOverride, setWeatherOverride] = useState<boolean>();
   const [standbyStarted, setStandbyStarted] = useState<number>();
   const standby = standbyStarted !== undefined;
@@ -82,7 +83,10 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const overlay = <WeatherDisplay settings={weather} now={now} visible={showWeather} shadow={settings.clock.shadow}
     onClose={() => setWeatherOverride(false)} />;
 
-  const fullIntensity = clockOpacity(settings, now);
+  const scheduledDim = settings.dimmer.enabled && activeAt(settings.dimmer.period, now);
+  useEffect(() => { setDimmerOverride(undefined); }, [scheduledDim]);
+  const fullIntensity = dimmerOverride === undefined
+    ? clockOpacity(settings, now) : dimmerOverride ? settings.dimmer.level / 100 : 1;
   const enterStandby = () => {
     const time = Date.now();
     setNow(new Date(time));
@@ -91,10 +95,11 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const gestures = useDisplayGestures(target => {
     if (target === 'standby') setStandbyStarted(undefined);
     else if (target === 'clock') enterStandby();
-    else if (target === 'date') setWeatherOverride(true);
+    else if (target === 'date' && forecastEnabled) setWeatherOverride(true);
     else if (target === 'forecast') setWeatherOverride(false);
-  }, onClock => {
-    if (onClock) window.location.reload();
+  }, target => {
+    if (target === 'date') window.location.reload();
+    else if (target === 'clock' || target === 'standby') setDimmerOverride(current => !(current ?? scheduledDim));
     else setPhotoToggle(current => current + 1);
   });
 
