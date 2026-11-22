@@ -22,12 +22,13 @@ Clock 2.0 is already built and running. The latest verified feature release is P
 - The editor has a live preview, enable switches, collapsible feature sections, and **Collapse all**. **Edit timing** opens a compact picker for start, end, and weekdays. Scheduling uses the display device's local time. Matching start and end times mean all day on the selected days. An overnight period uses the weekday on which it starts.
 - Live Preview starts in locked 16:9 landscape and can switch to locked 9:16 portrait. **Developer mode** beside the live preview can force Weather, alarm Transit, or the Departure widget with the current configuration. Choose which transit setup to preview when multiple are configured. **Test alarm** plays a preview of a configured alarm and its sound. Preview switches stay in the editor and do not change saved display settings.
 
-- **Widget appearance** controls the fill colour, opacity, blur, text colour, and text size shared by Weather and both transit views. Times and countdowns stay white.
+- **Widget appearance** controls the fill colour, opacity, blur, text colour, and text size shared by Weather and both transit views. An example card updates as you edit. Times and countdowns stay white.
 
 ### Display and gestures
 
 - The clock uses the device's time. It supports 12/24-hour formats, optional date and seconds, three layouts, colour presets and custom colours, adjustable size and position, and text shadows. **Clock without photos** can use separate layout, size, and position settings whenever photos are absent.
 - Use **Fullscreen** where Chrome supports it. The manifest supports opening from the Home Screen on compatible devices. The **Display gesture cheat sheet** is in the controller.
+- The display uses matching left and right margins based on the larger device safe-area inset. Departure cards stack when space is too narrow for two columns, keeping the departure time and AM/PM together.
 
 | Gesture | What it does |
 | --- | --- |

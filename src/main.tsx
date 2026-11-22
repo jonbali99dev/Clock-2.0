@@ -222,7 +222,6 @@ function AccountApp({ slug }: { slug?: string }) {
 const path = window.location.pathname.replace(/\/$/, '');
 if (path === '/display' || path.startsWith('/display/')) {
   document.documentElement.classList.add('clock-display-page');
-  document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
 }
 const slug = path.startsWith('/display/') ? path.slice('/display/'.length) : undefined;
 const local = new URLSearchParams(window.location.search).has('local');

@@ -1,7 +1,8 @@
+import { widgetAppearanceStyle } from './widget-appearance';
 import { carouselVisible } from './display-cycle';
 import type { CarouselOverride } from './display-cycle';
 import { keyboardAction } from './display-gestures';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { clockAppearance, clockOpacity, clockParts } from './clock';
 import type { Settings } from './clock';
@@ -57,16 +58,11 @@ export function ClockView({
     });
   }, [photoToggle, photosAvailable, photosScheduled, cycle]);
 
-  const widget = settings.widgetAppearance;
-  const widgetAlpha = Math.round(widget.opacity * 255 / 100).toString(16).padStart(2, '0');
   const displayStyle = {
+    ...widgetAppearanceStyle(settings.widgetAppearance),
     color: settings.foreground,
     background: settings.background,
-    '--widget-surface': widget.background + widgetAlpha,
-    '--widget-text': widget.text,
-    '--widget-blur': `${widget.blur}px`,
-    '--widget-font-scale': widget.fontSize / 100,
-  } as CSSProperties;
+  };
 
   return (
     <div hidden={hidden} className={`clock${settings.photos.forceMotion ? ' force-motion' : ''}`} style={displayStyle}>

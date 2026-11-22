@@ -7,7 +7,7 @@ type TransitDisplayProps = { now: number; format: '12' | '24' } & (
   { variant?: 'alarm'; settings: TransitProfile } | { variant: 'widget'; settings: TransitWidgetSettings }
 );
 
-function DepartureCard({ departure, now, format, walk }: {
+export function DepartureCard({ departure, now, format, walk }: {
   departure: Departure; now: number; format: '12' | '24'; walk: number | null;
 }) {
   const time = new Date(departureTime(departure));

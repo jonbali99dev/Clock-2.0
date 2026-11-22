@@ -9,6 +9,10 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
+html:not(.clock-display-page) body {
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+}
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; }
 button { cursor: pointer; color: inherit; }
@@ -239,7 +243,15 @@ button:disabled { opacity: .55; cursor: default; }
 .alarm-row small { display: block; color: var(--muted); }
 .place-results { display: grid; gap: 5px; }
 .clock-layout { position: absolute; z-index: 1; inset: 0; display: grid; }
-.clock-area { position: relative; min-width: 0; min-height: 0; }
+.clock-area { position: relative; min-width: 0; min-height: 0; container: clock-content / inline-size; }
+.display {
+  --display-inset-left: env(safe-area-inset-left, 0px);
+  --display-inset-right: env(safe-area-inset-right, 0px);
+  --display-side-gutter: max(14px, calc(var(--display-inset-left) + 6px), calc(var(--display-inset-right) + 6px));
+}
+.display .clock-layout {
+  inset: max(8px, env(safe-area-inset-top)) var(--display-side-gutter) max(8px, env(safe-area-inset-bottom));
+}
 .positioned-clock { position: absolute; width: max-content; max-width: 100%; }
 .display:fullscreen { width: 100%; height: 100%; background: #000; }
 .display::backdrop { background: #000; }
@@ -253,7 +265,7 @@ button:disabled { opacity: .55; cursor: default; }
 .sound-control { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .sound-control strong { min-width: 64px; text-align: center; }
 .flight-location-actions { display: flex; flex-wrap: wrap; gap: 7px; }
-.display-tools { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; }
+.display-tools { position: absolute; top: max(10px, env(safe-area-inset-top)); right: var(--display-side-gutter); z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; }
 .display-tools button { color: #fff7ef; background: #211d1ae6; font-size: 13px; padding: 8px 11px;
   border: 1px solid #ddd3c651; border-radius: 8px; }
 .alarm-overlay { position: absolute; inset: 0; display: grid; place-items: center; z-index: 8; background: #080708df; pointer-events: auto; overflow: auto; }
@@ -293,13 +305,14 @@ button:disabled { opacity: .55; cursor: default; }
   gap: clamp(8px, 1.8vmin, 22px);
   min-width: 0;
   min-height: 0;
-  margin: max(50px, 7vh, env(safe-area-inset-top)) var(--weather-gutter) max(20px, 5vh, env(safe-area-inset-bottom));
+  margin: max(38px, 5vh) var(--weather-gutter) max(12px, 3vh);
   overflow: auto;
   text-align: left;
   font-size: calc(var(--weather-font-size) * var(--widget-font-scale, 1));
   line-height: 1.25;
   color: var(--widget-text, #fff);
 }
+.display .weather-display { --weather-gutter: clamp(10px, 2vw, 34px); }
 .weather-title { font-size: 1.13em; font-weight: 700; }
 .weather-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, .4em, 16px); }
 .weather-values > div, .weather-conditions, .weather-advice {
@@ -313,6 +326,10 @@ button:disabled { opacity: .55; cursor: default; }
   background: var(--widget-surface, #201c26ed);
   -webkit-backdrop-filter: blur(var(--widget-blur, 12px));
   backdrop-filter: blur(var(--widget-blur, 12px));
+}
+.weather-values > div, .weather-conditions, .weather-advice, .transit-card {
+  border: 1px solid #8885;
+  border-color: color-mix(in srgb, currentColor 23%, transparent);
 }
 .weather-values > div {
   min-height: 5.5em;
@@ -341,8 +358,6 @@ button:disabled { opacity: .55; cursor: default; }
 .weather-conditions > strong { font-size: 1.1em; }
 .weather-conditions b { font-size: 1.22em; }
 .weather-conditions > span:last-child { font-size: .91em; }
-.weather-display.weather-left { margin-left: max(var(--weather-gutter), env(safe-area-inset-left)); }
-.weather-display.weather-right { margin-right: max(var(--weather-gutter), env(safe-area-inset-right)); }
 .rain-times-compact { display: none; }
 @container (max-width: 380px) {
   .rain-times-full { display: none; }
@@ -379,11 +394,11 @@ button:disabled { opacity: .55; cursor: default; }
 .standby-clock small { font-size: .48em; margin-left: .3em; }
 .standby-clock.top-left, .standby-clock.top-right { top: max(12px, env(safe-area-inset-top)); }
 .standby-clock.bottom-left, .standby-clock.bottom-right { bottom: max(12px, env(safe-area-inset-bottom)); }
-.standby-clock.top-left, .standby-clock.bottom-left { left: max(12px, env(safe-area-inset-left)); }
-.standby-clock.top-right, .standby-clock.bottom-right { right: max(12px, env(safe-area-inset-right)); }
+.standby-clock.top-left, .standby-clock.bottom-left { left: var(--display-side-gutter); }
+.standby-clock.top-right, .standby-clock.bottom-right { right: var(--display-side-gutter); }
 .display-gesture { touch-action: manipulation; cursor: pointer; user-select: none; }
 .photo-free-controls { display: grid; gap: 10px; }
-.wake-warning { position: absolute; z-index: 3; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); margin: 0; padding: 6px 9px;
+.wake-warning { position: absolute; z-index: 3; top: max(10px, env(safe-area-inset-top)); left: var(--display-side-gutter); margin: 0; padding: 6px 9px;
   background: #211d1ae6; color: #fff7ef; border-radius: 6px; font-size: 13px; }
 
 .display { touch-action: manipulation; }
@@ -480,25 +495,30 @@ button:disabled { opacity: .55; cursor: default; }
 .transit-card {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .45em;
   min-width: 0; padding: .55em; text-align: left; border-radius: .55em;
-  border: 1px solid #8885;
-  border-color: color-mix(in srgb, currentColor 23%, transparent);
+  container-type: inline-size;
+}
+@container clock-content (max-width: 300px) {
+  .transit-cards[data-multiple="true"] { width: 17em; grid-template-columns: minmax(0, 1fr); }
 }
 .transit-card-countdown {
   display: grid; gap: .02em; min-width: 1.05em; text-align: right;
-  font-size: 2.2em; line-height: .92; letter-spacing: -.05em;
+  font-size: 2.2em; font-size: min(2.2em, 28cqi); line-height: .92; letter-spacing: -.05em;
   color: #fff;
 }
 .transit-card-countdown small { font-size: .35em; font-weight: 650; letter-spacing: 0; }
 .transit-card-details { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; align-self: stretch;
-  justify-items: start; gap: .22em; min-width: 0; }
-.transit-card-route { display: flex; align-items: center; flex-wrap: wrap; gap: .18em .36em; }
-.transit-card-route strong { font-size: 1.15em; overflow-wrap: anywhere; }
+  justify-items: start; gap: .22em; min-width: 0; font-size: min(1em, 12.5cqi); }
+.transit-card-route { display: flex; align-items: center; gap: .18em .36em; max-width: 100%; white-space: nowrap; }
+.transit-card-route strong { font-size: 1.15em; overflow: hidden; text-overflow: ellipsis; }
 .transit-card-walk { display: inline-flex; align-items: center; gap: .1em; font-size: .82em; white-space: nowrap; }
 .transit-card-walk svg { width: 1.05em; height: 1.05em; }
-.transit-card-departure { grid-row: 3; font-size: 1.05em; font-weight: 650; color: #fff; }
+.transit-card-departure { grid-row: 3; font-size: 1.05em; font-weight: 650; color: #fff; white-space: nowrap; }
 .transit-card-change { align-self: center; padding: .12em .28em; border-radius: .28em; background: #982842;
   font-size: .78em; font-weight: 700; white-space: nowrap; }
 .transit-cards-status { border-radius: .45em; padding: .4em .55em; }
 
 .feature > header h3 { margin: 0; font-size: 17px; }
 .feature-fields > small { color: var(--muted); }
+
+.widget-appearance-example > strong { font-size: 14px; }
+.widget-appearance-example .transit-cards { margin: .5em 0 0; }

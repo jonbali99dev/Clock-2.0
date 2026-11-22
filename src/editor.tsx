@@ -1,3 +1,5 @@
+import { widgetAppearanceStyle } from './widget-appearance';
+import { DepartureCard } from './transit-display';
 import { PrepTime, TransitControls, TransitSourceControls } from './transit-controls';
 import { FlightControls } from './flight-controls';
 import { useEffect, useState } from 'react';
@@ -17,6 +19,8 @@ import { AlarmOverlay } from './alarm-overlay';
 import { useAlarmSound } from './alarm-runtime';
 import { wallTime } from './bedside';
 import type { Alarm } from './bedside';
+
+const exampleDepartureTime = new Date(2026, 0, 1, 11).getTime();
 
 export function loadSettings(key = storageKey) {
   try { return parseSettings(localStorage.getItem(key)); } catch { return defaults; }
@@ -396,6 +400,14 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
                 onChange={blur => widgetAppearanceUpdate({ blur })} />
               <Range label="Widget text size" value={widgetAppearance.fontSize} min={75} max={140} unit="%"
                 onChange={fontSize => widgetAppearanceUpdate({ fontSize })} />
+              <div className="widget-appearance-example" style={widgetAppearanceStyle(widgetAppearance)}>
+                <strong>Example</strong>
+                <div className="transit-cards">
+                  <DepartureCard departure={{
+                    mode: 'Bus', route: '333', destination: '', scheduled: exampleDepartureTime - 240_000, estimated: exampleDepartureTime,
+                  }} now={exampleDepartureTime - 720_000} format={settings.format} walk={6} />
+                </div>
+              </div>
               <small>Applies to Weather and both transit views. Times and countdowns stay white.</small>
             </div>
           </section>
