@@ -4,10 +4,10 @@ import type { Aircraft, FlightSettings } from './flights';
 
 type Pass = { aircraft: Aircraft; pass: number; expires: number; route?: string | null };
 
-export function FlightDisplay({ settings, now }: { settings: FlightSettings; now: Date }) {
+export function FlightDisplay({ settings, now, paused = false }: { settings: FlightSettings; now: Date; paused?: boolean }) {
   const [pass, setPass] = useState<Pass>();
   const shown = useRef(new Map<string, number>());
-  const enabled = settings.enabled && activeAt(settings.period, now);
+  const enabled = !paused && settings.enabled && activeAt(settings.period, now);
   useEffect(() => {
     if (!enabled || settings.lat === null || settings.lon === null) return;
     const coords = `lat=${settings.lat}&lon=${settings.lon}`;

@@ -25,24 +25,26 @@ Use Node.js 24 or later. Run `npm ci`, then `npm run dev`.
   `/control?local=1` and `/display` routes still support a local clock.
 - Enable photos on a saved clock and select up to 12 JPEG, PNG or WebP
   images in one batch. The carousel rotates automatically on the display.
+  The faded photo icon hides or restores photos for the current rotation.
+  An active period ending or a reload also clears that override.
   Uploaded, resized images live in a private Neon Object Storage
   bucket. The account’s display reloads settings on open or refresh.
   Rotating already loaded photos and applying daily periods happen in
   the browser.
-- Open a display and tap **Fullscreen**. For alarms, tap **Fullscreen & test
-  sound**. If the browser offers no fullscreen API, try opening the page
-  from your Home Screen. Leave the display visible and awake. Browser alarms
-  depend on an open page, permitted audio, and OS wake-lock support.
+- Open a display and tap **Fullscreen**. If the browser offers no fullscreen
+  API, try opening the page from your Home Screen. Double-tap the clock to
+  enter or leave OLED standby. Standby shows only a small, dim clock on
+  black and moves it to a new corner every 30 minutes. Alarms still ring.
+  Browser alarms depend on an open page, permitted audio, and OS wake-lock
+  support.
 - Add multiple alarms with repeat days or specific dates and a per-alarm snooze.
   Set a weather city and choose an active period, an alarm trigger, or both.
-  The forecast shows the local high, low, conditions and peak UV from
+  The forecast shows the local high, low, conditions, peak UV, and the
+  peak rain chance with its likeliest time windows from
   [Open-Meteo](https://open-meteo.com/).
-
-- **Test alarm sound** plays the selected tone on the display device. Chrome
-  can block autoplay until you interact with that tab. If it does, the alarm
-  screen includes **Play alarm**. Also check Chrome’s site sound permission,
-  whether the tab is muted, and which speakers or headphones are selected.
-  Test again after a reload if Chrome clears the tab’s audio permission.
+- Use **Preview sound** in the alarm editor to audition sounds. Tapping the
+  display or entering fullscreen prepares the display’s audio quietly. If
+  Chrome blocks autoplay, the ringing screen includes **Play alarm**.
 - **Overhead flights** is opt-in. Set coordinates at the display site (or
   use the forecast city centre), a pass radius, and how long the overlay
   stays after the pass. It checks [adsb.lol](https://adsb.lol/) data every
