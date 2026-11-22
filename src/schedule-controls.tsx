@@ -163,5 +163,6 @@ export function WeatherControls({ weather, alarms, change }: { weather: Weather;
       <label className="name-field">Visible minutes<input type="number" min="1" max="60" value={weather.minutes} required
         onChange={e => change({ minutes: Number(e.target.value) })} /></label>
     </div>}
+    <small>Forecast data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>
   </>;
 }

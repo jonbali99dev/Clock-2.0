@@ -1,6 +1,6 @@
-import { useClockGesture } from './standby';
+import { keyboardAction } from './display-gestures';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { clockAppearance, clockOpacity, clockParts } from './clock';
 import type { Settings } from './clock';
 import { activeAt } from './features';
@@ -11,16 +11,15 @@ const noPhotos: Photo[] = [];
 
 export function ClockView({
   settings, photos = noPhotos, overlay, weatherVisible = false, clockStatus, hidden = false,
-  onStandby, onWeather, replaceDate = false, previewWithoutPhotos = false,
+  onStandby, onWeather, photoToggle = 0, previewWithoutPhotos = false,
 }: {
   settings: Settings; photos?: Photo[]; overlay?: ReactNode; weatherVisible?: boolean;
   clockStatus?: ReactNode; hidden?: boolean; onStandby?: () => void; onWeather?: () => void;
-  replaceDate?: boolean; previewWithoutPhotos?: boolean;
+  photoToggle?: number; previewWithoutPhotos?: boolean;
 }) {
   const [slide, setSlide] = useState(0);
   const [hiddenCycle, setHiddenCycle] = useState<number>();
-  const standbyGesture = useClockGesture(onStandby);
-  const dateGesture = useClockGesture(onWeather);
+  const handledToggle = useRef(photoToggle);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 250);
@@ -45,6 +44,11 @@ export function ClockView({
   }, [photosActive, photos.length, settings.photos.interval, slide]);
 
   useEffect(() => { if (!photosActive) setHiddenCycle(undefined); }, [photosActive]);
+  useEffect(() => {
+    if (handledToggle.current === photoToggle) return;
+    handledToggle.current = photoToggle;
+    if (photosActive) setHiddenCycle(current => current === cycle ? undefined : cycle);
+  }, [photoToggle, photosActive, cycle]);
 
   return (
     <div hidden={hidden} className={`clock${settings.photos.forceMotion ? ' force-motion' : ''}`} style={{ color: settings.foreground, background: settings.background }}>
@@ -58,24 +62,17 @@ export function ClockView({
           <div className="photo-dim" style={{ opacity: settings.photos.dim / 100 }} />
         </div>
       )}
-      {onStandby && photosActive && <button type="button" className="photo-toggle"
-        aria-label={photosHidden ? 'Show photo carousel' : 'Hide photo carousel'}
-        title={photosHidden ? 'Show photo carousel' : 'Hide photos until the next rotation'}
-        onClick={() => setHiddenCycle(photosHidden ? undefined : cycle)}>
-        <span className="photo-icon" aria-hidden="true">{!photosHidden && <span>×</span>}</span>
-      </button>}
       <div className={`clock-layout${weatherVisible ? ' with-weather weather-' + settings.weather.side : ''}`}>
         <div className="clock-area">
           {showClock && <div className="clock-scale positioned-clock" style={{
             fontSize: appearance.size + '%', left: appearance.x + '%', top: appearance.y + '%',
             transform: `translate(-${appearance.x}%, -${appearance.y}%)`,
           }}>
-            <div {...standbyGesture} className={`clock-face${onStandby ? ' standby-target' : ''} shadow-${settings.clock.shadow}`} style={{
-              opacity: clockOpacity(settings, now),
+            <div data-tap={onStandby ? 'clock' : undefined} className={`clock-face${onStandby ? ' standby-target' : ''} shadow-${settings.clock.shadow}`} style={{
               transform: settings.theme === 'oled' ? `translate(${offset * 3}px, ${offset * 2}px)` : undefined,
             }}>
               <div className={`time time--${appearance.layout}`} role={onStandby ? 'button' : 'img'} tabIndex={onStandby ? 0 : undefined}
-                onKeyDown={standbyGesture.onKeyDown}
+                onKeyDown={onStandby && keyboardAction(onStandby)}
                 aria-description={onStandby ? 'Double tap the clock or press Enter to enter standby.' : undefined}
                 aria-label={`${hour}:${minute}${settings.seconds ? ':' + second : ''} ${period}`.trim()}>
                 <span aria-hidden="true">{hour}</span>
@@ -86,19 +83,18 @@ export function ClockView({
                   {period && <span>{period}</span>}
                 </span>}
               </div>
-              {settings.date && !replaceDate && <div className={`date${onWeather ? ' display-gesture' : ''}`}
-                role={onWeather ? 'button' : undefined} tabIndex={onWeather ? 0 : undefined}
+              {settings.date && <div className={`date${onWeather ? ' display-gesture' : ''}`}
+                role={onWeather ? 'button' : undefined} tabIndex={onWeather ? 0 : undefined} data-tap={onWeather ? 'date' : undefined}
                 title={onWeather ? 'Double tap to show weather forecast' : undefined}
                 aria-description={onWeather ? 'Double tap or press Enter to show the weather forecast.' : undefined}
-                onDoubleClick={onWeather ? event => { event.stopPropagation(); dateGesture.onDoubleClick?.(event); } : undefined}
-                onPointerUp={onWeather ? event => { event.stopPropagation(); dateGesture.onPointerUp?.(event); } : undefined}
-                onKeyDown={dateGesture.onKeyDown}>{date}</div>}
+                onKeyDown={onWeather && keyboardAction(onWeather)}>{date}</div>}
               {clockStatus && <div className="clock-status">{clockStatus}</div>}
             </div>
           </div>}
         </div>
         {overlay}
       </div>
+      {!onStandby && <div className="display-dimmer" style={{ opacity: 1 - clockOpacity(settings, now) }} aria-hidden="true" />}
     </div>
   );
 }

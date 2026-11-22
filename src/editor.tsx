@@ -216,8 +216,8 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
           <Feature title="Timed dimmer" enabled={settings.dimmer.enabled} open={open.dimmer} onOpen={() => toggle('dimmer')}
             onToggle={enabled => { dimmerUpdate({ enabled }); if (enabled) show('dimmer'); }}
             timing={<PeriodControl title="Timed dimmer" value={settings.dimmer.period} change={period => dimmerUpdate({ period })} />}>
-            <Range label="Clock intensity" value={settings.dimmer.level} min={5} max={100} unit="%" onChange={level => dimmerUpdate({ level })} />
-            <small>Applies to the clock during the active period. Alarm alerts stay bright.</small>
+            <Range label="Display intensity" value={settings.dimmer.level} min={5} max={100} unit="%" onChange={level => dimmerUpdate({ level })} />
+            <small>Dims the whole display during the active period. Triple-tap the clock to override.</small>
           </Feature>
           {!local && <Feature title="Photo carousel" enabled={settings.photos.enabled} open={open.photos} onOpen={() => toggle('photos')}
             onToggle={enabled => { photoUpdate({ enabled }); if (enabled) show('photos'); }}

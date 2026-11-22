@@ -1,4 +1,4 @@
-import { useClockGesture } from './standby';
+import { keyboardAction } from './display-gestures';
 import { useEffect, useState } from 'react';
 import { clothingAdvice, localDate, weatherLabel } from './bedside';
 import type { Forecast, Weather } from './bedside';
@@ -10,7 +10,6 @@ export function WeatherDisplay({ settings, now, visible, shadow, onClose }: {
   settings: Weather; now: Date; visible: boolean; shadow: string; onClose?: () => void;
 }) {
   const [result, setResult] = useState<WeatherResult>();
-  const closeGesture = useClockGesture(onClose);
   const day = localDate(now);
   const key = `${settings.lat}:${settings.lon}:${day}`;
   useEffect(() => {
@@ -30,9 +29,9 @@ export function WeatherDisplay({ settings, now, visible, shadow, onClose }: {
   const rain = forecast?.rain;
   const uvLevel = uv == null ? '' : uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
   return (
-    <aside aria-label="Daily weather forecast" {...closeGesture} className={`weather-display weather-${settings.side} shadow-${shadow}${onClose ? ' display-gesture' : ''}`}>
+    <aside aria-label="Daily weather forecast" data-tap={onClose ? 'forecast' : undefined} className={`weather-display weather-${settings.side} shadow-${shadow}${onClose ? ' display-gesture' : ''}`}>
       <div className="weather-title"><strong role={onClose ? 'button' : undefined} tabIndex={onClose ? 0 : undefined}
-        onKeyDown={closeGesture.onKeyDown} aria-description={onClose ? 'Double tap the forecast or press Enter to return to the date.' : undefined}>
+        onKeyDown={onClose && keyboardAction(onClose)} aria-description={onClose ? 'Double tap the forecast or press Enter to return to the date.' : undefined}>
         Weather forecast
       </strong></div>
       {forecast ? <>
@@ -43,15 +42,12 @@ export function WeatherDisplay({ settings, now, visible, shadow, onClose }: {
         </div>
         <div className="weather-conditions">
           <strong>{weatherLabel(forecast.code)}</strong>
-          <div className="weather-rain">
-            <span>Rain chance <strong>{rain ? rain.peak + '%' : '—'}</strong></span>
-            <span>{rain?.windows.length ? rain.windows.map(window => hour(window.start) + '–' + hour(window.end)).join(' · ')
-              : rain ? 'No rain expected' : 'Timing unavailable'}</span>
-          </div>
+          <span>Rain <b>{rain ? rain.peak + '%' : '—'}</b></span>
+          <span>{rain?.windows.length ? rain.windows.map(window => hour(window.start) + '–' + hour(window.end)).join(' · ')
+            : rain ? 'No rain expected' : 'Timing unavailable'}</span>
         </div>
         {settings.clothing && <div className="weather-advice"><span>What to wear</span>{clothingAdvice(forecast)}</div>}
       </> : <p role="status">{result?.key === key ? result.error : 'Loading forecast…'}</p>}
-      <small className="weather-source">Forecast by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>
     </aside>
   );
 }

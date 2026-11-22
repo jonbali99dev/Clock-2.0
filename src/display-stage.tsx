@@ -3,7 +3,8 @@ import { upcomingAlarm } from './bedside';
 import { FlightDisplay } from './flight-display';
 import { useEffect, useRef, useState } from 'react';
 import { activeAt } from './features';
-import { defaults } from './clock';
+import { clockOpacity, defaults } from './clock';
+import { useDisplayGestures } from './display-gestures';
 import type { Settings } from './clock';
 import { ClockView } from './clock-view';
 import type { ClockDetail } from './remote';
@@ -22,6 +23,8 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const [message, setMessage] = useState('');
   const [now, setNow] = useState(() => new Date());
   const [weatherUntil, setWeatherUntil] = useState(0);
+  const [photoToggle, setPhotoToggle] = useState(0);
+  const [dimmerOverride, setDimmerOverride] = useState<boolean>();
   const [weatherOverride, setWeatherOverride] = useState<boolean>();
   const [standbyStarted, setStandbyStarted] = useState<number>();
   const standby = standbyStarted !== undefined;
@@ -80,6 +83,26 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const overlay = <WeatherDisplay settings={weather} now={now} visible={showWeather} shadow={settings.clock.shadow}
     onClose={() => setWeatherOverride(false)} />;
 
+  const scheduledIntensity = clockOpacity(settings, now);
+  const scheduledDim = settings.dimmer.enabled && activeAt(settings.dimmer.period, now);
+  useEffect(() => { setDimmerOverride(undefined); }, [scheduledDim]);
+  const fullIntensity = dimmerOverride === undefined
+    ? scheduledIntensity : dimmerOverride ? settings.dimmer.level / 100 : 1;
+  const enterStandby = () => {
+    const time = Date.now();
+    setNow(new Date(time));
+    setStandbyStarted(time);
+  };
+  const gestures = useDisplayGestures(target => {
+    if (target === 'standby') setStandbyStarted(undefined);
+    else if (target === 'clock') enterStandby();
+    else if (target === 'date') setWeatherOverride(true);
+    else if (target === 'forecast') setWeatherOverride(false);
+  }, onClock => {
+    if (onClock) setDimmerOverride(current => !(current ?? scheduledDim));
+    else setPhotoToggle(current => current + 1);
+  });
+
   const clockStatus = alarm.snoozedUntil ? <>
     <span>Snoozed until {timeLabel(alarm.snoozedUntil)}</span>
     <button type="button" onClick={alarm.cancelSnooze} aria-label="Cancel snooze">×</button>
@@ -88,23 +111,35 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   return (
     <main className="display" ref={stage}
       onPointerDown={event => { if (hasAlarm && event.pointerType === 'mouse') sound.activate(); }}
-      onPointerUpCapture={() => { wake.request(); if (hasAlarm) sound.activate(); }}
+      onPointerDownCapture={gestures.onPointerDownCapture}
+      onPointerUpCapture={event => { wake.request(); if (hasAlarm) sound.activate(); gestures.onPointerUpCapture(event); }}
+      onPointerCancel={gestures.onPointerCancel}
       onKeyDown={() => { if (hasAlarm) sound.activate(); }}>
+      <video ref={wake.video} className="wake-video" muted loop playsInline preload="none" aria-hidden="true">
+        <source src="/media/keep-awake.webm" type="video/webm" />
+        <source src="/media/keep-awake.mp4" type="video/mp4" />
+      </video>
       <audio ref={sound.audio} preload="none" />
       <ClockView settings={settings} photos={item?.photos} overlay={overlay} weatherVisible={showWeather} clockStatus={clockStatus}
-        onWeather={forecastEnabled ? () => setWeatherOverride(true) : undefined} replaceDate={showWeather && weatherOverride === true}
-        hidden={standby} onStandby={() => { const time = Date.now(); setNow(new Date(time)); setStandbyStarted(time); }} />
+        onWeather={forecastEnabled ? () => setWeatherOverride(true) : undefined} photoToggle={photoToggle}
+        hidden={standby} onStandby={enterStandby} />
       {standbyStarted !== undefined && <StandbyClock started={standbyStarted} now={now} format={settings.format} leave={() => setStandbyStarted(undefined)} />}
       <FlightDisplay settings={settings.flights} now={now} paused={standby} />
       {!standby && !fullscreen && (!running || !window.matchMedia('(display-mode: standalone)').matches) &&
         <div className="display-tools">
           <button type="button" onClick={() => { if (hasAlarm) sound.activate(); void start(); }}>Fullscreen</button>
         </div>}
-      {!standby && !alarm.ring && wake.status === 'unavailable' && <p className="wake-warning" role="status">Screen wake lock unavailable</p>}
+      {!standby && !alarm.ring && wake.status === 'unavailable' && <p className="wake-warning" role="status">Tap to try keep awake</p>}
       {!standby && notice && <p className="display-notice" role="status">{notice}</p>}
       {!standby && !notice && message && <p className="display-notice" role="status">{message}
         <button type="button" onClick={() => setMessage('')} aria-label="Hide fullscreen instructions">×</button>
       </p>}
+      {!standby && !alarm.ring && <footer className="gesture-guide" aria-label="Display gestures">
+        <span>2 taps on clock · Standby</span>
+        {settings.date && forecastEnabled && <span>2 taps on date or forecast · Weather</span>}
+        <span>3 taps on clock · Dimmer</span>
+        {settings.photos.enabled && !!item?.photos.length && <span>3 taps elsewhere · Photos</span>}
+      </footer>}
       {alarm.ring && <section className="alarm-overlay" role="alertdialog" aria-label="Alarm ringing" aria-modal="true" key={alarm.ring.key}>
         <div className="alarm-card">
           <span>{alarm.count > 1 ? `Alarm · ${alarm.count} ringing` : 'Alarm'}</span>
@@ -118,6 +153,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
           </div>
         </div>
       </section>}
+      <div className="display-dimmer" aria-hidden="true" style={{ opacity: 1 - fullIntensity }} />
     </main>
   );
 }
