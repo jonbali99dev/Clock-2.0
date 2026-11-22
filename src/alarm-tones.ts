@@ -1,5 +1,7 @@
 export const tones = {
   classic: 'Classic',
+  buzzer: 'High-intensity buzzer',
+  rapid: 'Rapid buzzer',
   chime: 'Chime',
   bell: 'Bell',
   pulse: 'Pulse',

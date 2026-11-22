@@ -1,3 +1,4 @@
+import type { Rain } from './rain.ts';
 import { alarmTone } from './alarm-tones.ts';
 import type { AlarmTone } from './alarm-tones.ts';
 import { bounded, periodFrom, weekdays } from './features.ts';
@@ -15,7 +16,7 @@ export type Weather = {
   onAlarm: 'off' | 'ring' | 'dismiss' | 'both'; alarmId: string;
   minutes: number; units: 'c' | 'f'; clothing: boolean;
 };
-export type Forecast = { date: string; low: number; high: number; code: number; uv: number | null };
+export type Forecast = { date: string; low: number; high: number; code: number; uv: number | null; rain?: Rain | null };
 
 export const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const everyDay = [0, 1, 2, 3, 4, 5, 6];

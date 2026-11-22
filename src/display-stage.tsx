@@ -1,3 +1,4 @@
+import { StandbyClock } from './standby';
 import { upcomingAlarm } from './bedside';
 import { FlightDisplay } from './flight-display';
 import { useEffect, useRef, useState } from 'react';
@@ -21,6 +22,8 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const [message, setMessage] = useState('');
   const [now, setNow] = useState(() => new Date());
   const [weatherUntil, setWeatherUntil] = useState(0);
+  const [standbyStarted, setStandbyStarted] = useState<number>();
+  const standby = standbyStarted !== undefined;
   const wake = useWakeLock();
 
   const alarm = useAlarms(settings.alarms, item?.id ?? window.location.hash ?? 'local', (event, id) => {
@@ -30,7 +33,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
       setWeatherUntil(Date.now() + weather.minutes * 60_000);
     }
   });
-  const sound = useAlarmSound(alarm.ring?.alarm.tone, settings.alarms.items.find(item => item.enabled)?.tone ?? 'classic');
+  const sound = useAlarmSound(alarm.ring?.alarm.tone);
   const hasAlarm = settings.alarms.enabled && settings.alarms.items.some(item => item.enabled);
   const nextAlarm = upcomingAlarm(settings.alarms, now);
   const timeLabel = (value: number) => new Date(value).toLocaleTimeString([], {
@@ -68,7 +71,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   }
 
   const weather = settings.weather;
-  const showWeather = weather.enabled && weather.lat !== null && weather.lon !== null &&
+  const showWeather = !standby && weather.enabled && weather.lat !== null && weather.lon !== null &&
     ((weather.scheduled && activeAt(weather.period, now)) || +now < weatherUntil);
   const overlay = <WeatherDisplay settings={weather} now={now} visible={showWeather} shadow={settings.clock.shadow} />;
 
@@ -78,20 +81,21 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   </> : nextAlarm !== undefined ? <span>Alarm at {timeLabel(nextAlarm)}</span> : undefined;
 
   return (
-    <main className="display" ref={stage}>
+    <main className="display" ref={stage}
+      onPointerDown={event => { if (hasAlarm && event.pointerType === 'mouse') sound.activate(); }}
+      onPointerUp={() => { if (hasAlarm) sound.activate(); }}
+      onKeyDown={() => { if (hasAlarm) sound.activate(); }}>
       <audio ref={sound.audio} preload="none" />
-      <ClockView settings={settings} photos={item?.photos} overlay={overlay} weatherVisible={showWeather} clockStatus={clockStatus} />
-      <FlightDisplay settings={settings.flights} now={now} />
-      <div className="display-tools">
-        {hasAlarm && !alarm.ring && (!fullscreen || sound.state !== 'ready') && <button type="button" onClick={sound.test}>Test alarm sound</button>}
-        {!fullscreen && (!running || !window.matchMedia('(display-mode: standalone)').matches) &&
-          <button type="button" onClick={() => { if (hasAlarm && sound.state !== 'ready') sound.test(); void start(); }}>
-            {hasAlarm && sound.state !== 'ready' ? 'Fullscreen & test sound' : 'Fullscreen'}
-          </button>}
-      </div>
-      {!alarm.ring && canRetry && <p className="display-audio-status" role="status">Sound blocked or unavailable. Tap Test alarm sound.</p>}
-      {notice && <p className="display-notice" role="status">{notice}</p>}
-      {!notice && message && <p className="display-notice" role="status">{message}
+      <ClockView settings={settings} photos={item?.photos} overlay={overlay} weatherVisible={showWeather} clockStatus={clockStatus}
+        hidden={standby} onStandby={() => { const time = Date.now(); setNow(new Date(time)); setStandbyStarted(time); }} />
+      {standbyStarted !== undefined && <StandbyClock started={standbyStarted} now={now} format={settings.format} leave={() => setStandbyStarted(undefined)} />}
+      <FlightDisplay settings={settings.flights} now={now} paused={standby} />
+      {!standby && !fullscreen && (!running || !window.matchMedia('(display-mode: standalone)').matches) &&
+        <div className="display-tools">
+          <button type="button" onClick={() => { if (hasAlarm) sound.activate(); void start(); }}>Fullscreen</button>
+        </div>}
+      {!standby && notice && <p className="display-notice" role="status">{notice}</p>}
+      {!standby && !notice && message && <p className="display-notice" role="status">{message}
         <button type="button" onClick={() => setMessage('')} aria-label="Hide fullscreen instructions">×</button>
       </p>}
       {alarm.ring && <section className="alarm-overlay" role="alertdialog" aria-label="Alarm ringing" aria-modal="true" key={alarm.ring.key}>
@@ -101,7 +105,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
           <h2>{alarm.ring.alarm.name || 'Alarm'}</h2>
           {canRetry && <p role="status">{audioMessage}</p>}
           <div className="alarm-actions">
-            {canRetry && <button type="button" className="secondary-button" onClick={sound.test}>Play alarm</button>}
+            {canRetry && <button type="button" className="secondary-button" onClick={sound.retry}>Play alarm</button>}
             {alarm.ring.alarm.snooze > 0 && <button type="button" className="secondary-button" onClick={() => alarm.resolve(true)}>Snooze · {alarm.ring.alarm.snooze} min</button>}
             <button type="button" className="button" autoFocus onClick={() => alarm.resolve(false)}>Stop alarm</button>
           </div>

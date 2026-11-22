@@ -117,7 +117,7 @@ export function useAlarms(settings: AlarmSettings, scope: string, notify: (event
   return { ring: rings[0], snoozedUntil: settings.enabled ? snooze?.due : undefined, cancelSnooze, resolve, count: rings.length };
 }
 
-export function useAlarmSound(ringTone: AlarmTone | undefined, previewTone: AlarmTone) {
+export function useAlarmSound(ringTone: AlarmTone | undefined) {
   const audio = useRef<HTMLAudioElement>(null);
   const attempt = useRef(0);
   const [state, setState] = useState<'idle' | 'ready' | 'playing' | 'blocked' | 'error'>('idle');
@@ -155,5 +155,19 @@ export function useAlarmSound(ringTone: AlarmTone | undefined, previewTone: Alar
     return () => element?.pause();
   }, []);
 
-  return { audio, state, test: () => void play(ringTone ?? previewTone, !!ringTone) };
+  function activate() {
+    const element = audio.current;
+    if (!element || ringTone || state !== 'idle') return;
+    const src = '/sounds/activate.wav';
+    if (element.getAttribute('src') === src) return;
+    const request = ++attempt.current;
+    element.src = src;
+    void element.play().then(() => {
+      if (request === attempt.current) setState('ready');
+    }).catch(() => {
+      if (request === attempt.current && element.getAttribute('src') === src) element.removeAttribute('src');
+    });
+  }
+
+  return { audio, state, activate, retry: () => { if (ringTone) void play(ringTone, true); } };
 }

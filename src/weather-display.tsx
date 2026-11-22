@@ -24,12 +24,12 @@ export function WeatherDisplay({ settings, now, visible, shadow }: {
   const forecast = result?.key === key ? result.forecast : undefined;
   const degrees = (value: number) => Math.round(settings.units === 'f' ? value * 9 / 5 + 32 : value) + '°' + settings.units.toUpperCase();
   const uv = forecast?.uv;
+  const hour = (time: number) => String(time).padStart(2, '0') + ':00';
+  const rain = forecast?.rain;
   const uvLevel = uv == null ? '' : uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
   return (
     <aside className={`weather-display weather-${settings.side} shadow-${shadow}`} aria-label="Daily weather forecast">
-      <div className="weather-title"><strong>{settings.name.split(',')[0] || 'Weather'}</strong>
-        {forecast && <small>{new Date(forecast.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</small>}
-      </div>
+      <div className="weather-title"><strong>Weather forecast</strong></div>
       {forecast ? <>
         <div className="weather-values">
           <div><span>High</span><strong>{degrees(forecast.high)}</strong></div>
@@ -37,6 +37,11 @@ export function WeatherDisplay({ settings, now, visible, shadow }: {
           <div><span>UV index</span><strong>{uv == null ? '—' : uv.toFixed(1)}</strong>{uvLevel && <small>{uvLevel}</small>}</div>
         </div>
         <div className="weather-condition">{weatherLabel(forecast.code)}</div>
+        <div className="weather-rain">
+          <div><span>Rain chance</span><strong>{rain ? rain.peak + '%' : '—'}</strong></div>
+          <span>{rain?.windows.length ? rain.windows.map(window => hour(window.start) + '–' + hour(window.end)).join(' · ')
+            : rain ? 'No rain expected' : 'Timing unavailable'}</span>
+        </div>
         {settings.clothing && <div className="weather-advice"><span>What to wear</span>{clothingAdvice(forecast)}</div>}
       </> : <p role="status">{result?.key === key ? result.error : 'Loading forecast…'}</p>}
       <small className="weather-source">Forecast by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>
