@@ -29,7 +29,7 @@ Clock 2.0 is already built and running. The latest verified feature release is P
 
 | Gesture | What it does |
 | --- | --- |
-| Double-tap the clock | Enter OLED standby. A small dim clock moves clockwise to a different corner every 30 minutes on a black screen. Double-tap it again to return. |
+| Double-tap the clock | Enter OLED standby. A small dim clock moves clockwise to a different corner every 30 minutes on a black screen. Double-tap anywhere on the standby screen to return. If the browser exited fullscreen during standby, the display requests it again. |
 | Double-tap the date or forecast | Open or close Weather when configured. The date stays visible. |
 | Triple-tap the date | Refresh the display and load saved settings when the date is visible. |
 | Triple-tap the clock | Toggle display dimming. The override clears on refresh or when the timed schedule changes state. |

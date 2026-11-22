@@ -460,11 +460,12 @@ button:disabled { opacity: .55; cursor: default; }
   font-size: clamp(12px, 2.3vmin, 23px); line-height: 1.15; font-variant-numeric: tabular-nums;
 }
 .transit-widget-card {
-  flex: 0 1 auto; width: 9.7em; min-width: 0; padding: .45em .55em; text-align: left;
+  display: grid; grid-template-columns: 2.6em minmax(0, 1fr); align-items: center; gap: .45em;
+  flex: 0 1 auto; width: 10.5em; min-width: 0; padding: .5em .6em; text-align: left;
   border-radius: .6em; color: #fff7ef; background: #211d27db;
 }
-.transit-widget-heading, .transit-widget-times { display: flex; justify-content: space-between; align-items: baseline; gap: .25em; }
-.transit-widget-heading strong { font-size: .88em; overflow-wrap: anywhere; text-align: right; }
-.transit-widget-times { margin-top: .2em; }
-.transit-widget-times > strong { font-size: 1.2em; white-space: nowrap; }
-.transit-widget-times > span { color: #e3d7cd; opacity: .75; font-size: .7em; text-align: right; }
+.transit-widget-icon { display: block; width: 100%; color: #e6d8ce; }
+.transit-widget-text { display: grid; gap: .13em; min-width: 0; }
+.transit-widget-route { font-size: .8em; font-weight: 650; overflow-wrap: anywhere; }
+.transit-widget-text > strong { font-size: 1.2em; white-space: nowrap; }
+.transit-widget-later { color: #e3d7cd; opacity: .75; font-size: .7em; }

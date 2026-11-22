@@ -7,6 +7,20 @@ type TransitDisplayProps = { now: number } & (
   { variant?: 'alarm'; settings: TransitProfile } | { variant: 'widget'; settings: TransitWidgetSettings }
 );
 
+function TransportIcon({ mode }: { mode: Departure['mode'] }) {
+  return <svg className="transit-widget-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    {mode === 'Bus' ? <>
+      <rect x="5" y="3" width="14" height="16" rx="3" />
+      <path d="M5 11h14M5 8H3m16 0h2M8 19v2m8-2v2M9 6h6" />
+    </> : <>
+      <rect x="5.5" y="2.5" width="13" height="16.5" rx="4" />
+      <path d="M6 11h12M8 19l-2 2.5m10-2.5 2 2.5M12 6v5" />
+    </>}
+    <path d="M8.5 15h.5m6 0h.5" />
+  </svg>;
+}
+
 export function TransitDisplay(props: TransitDisplayProps) {
   const { now, settings } = props;
   const [departures, setDepartures] = useState<Departure[]>();
@@ -59,12 +73,11 @@ export function TransitDisplay(props: TransitDisplayProps) {
     return <section className="transit-widget" aria-label="Departure widget">
       {services.length ? services.map(([next, ...following]) => <div className="transit-widget-card" key={next.route} role="group"
         aria-label={`${next.mode} ${next.route}`}>
-        <div className="transit-widget-heading">
-          <span aria-hidden="true">{next.mode === 'Bus' ? '🚌' : '🚆'}</span><strong>{next.route}</strong>
-        </div>
-        <div className="transit-widget-times">
+        <TransportIcon mode={next.mode} />
+        <div className="transit-widget-text">
+          <span className="transit-widget-route">{next.route}</span>
           <strong>{minutes(next)} <small>min</small></strong>
-          {following.length > 0 && <span aria-label="Following departures">
+          {following.length > 0 && <span className="transit-widget-later" aria-label="Following departures">
             {following.map(service => minutes(service)).join(' · ')} min
           </span>}
         </div>

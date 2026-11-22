@@ -17,6 +17,10 @@ import { transitProfileForAlarm, transitWidgetActive } from './transit';
 type FullscreenNode = HTMLElement & { webkitRequestFullscreen?: () => void; webkitRequestFullScreen?: () => void };
 type FullscreenDocument = Document & { webkitFullscreenElement?: Element };
 
+function fullscreenElement() {
+  return document.fullscreenElement || (document as FullscreenDocument).webkitFullscreenElement;
+}
+
 export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDetail; notice?: string; legacySettings?: Settings }) {
   const settings = item?.settings ?? legacySettings ?? defaults;
   const stage = useRef<FullscreenNode>(null);
@@ -33,8 +37,8 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const [photoToggle, setPhotoToggle] = useState(0);
   const [dimmerOverride, setDimmerOverride] = useState<boolean>();
   const [weatherOverride, setWeatherOverride] = useState<boolean>();
-  const [standbyStarted, setStandbyStarted] = useState<number>();
-  const standby = standbyStarted !== undefined;
+  const [standbyState, setStandby] = useState<{ started: number; restoreFullscreen: boolean }>();
+  const standby = standbyState !== undefined;
   const wake = useWakeLock();
   const weather = settings.weather;
   const transit = settings.transit;
@@ -67,7 +71,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
-    const trackFullscreen = () => setFullscreen(!!(document.fullscreenElement || (document as FullscreenDocument).webkitFullscreenElement));
+    const trackFullscreen = () => setFullscreen(!!fullscreenElement());
     document.addEventListener('fullscreenchange', trackFullscreen);
     document.addEventListener('webkitfullscreenchange', trackFullscreen);
     return () => {
@@ -83,8 +87,9 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
     if (!element) return;
     setRunning(true);
     try {
-      if (document.fullscreenElement || (document as FullscreenDocument).webkitFullscreenElement ||
+      if (fullscreenElement() ||
           window.matchMedia('(display-mode: standalone)').matches) return;
+      setMessage('');
       if (element.requestFullscreen) await element.requestFullscreen();
       else if (element.webkitRequestFullscreen) element.webkitRequestFullscreen();
       else if (element.webkitRequestFullScreen) element.webkitRequestFullScreen();
@@ -106,10 +111,17 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const enterStandby = () => {
     const time = Date.now();
     setNow(new Date(time));
-    setStandbyStarted(time);
+    setStandby({ started: time, restoreFullscreen: !!fullscreenElement() });
+  };
+  const restoreStandbyFullscreen = () => {
+    if (standbyState?.restoreFullscreen && !fullscreenElement()) void start();
+  };
+  const leaveStandby = () => {
+    restoreStandbyFullscreen();
+    setStandby(undefined);
   };
   const gestures = useDisplayGestures(target => {
-    if (target === 'standby') setStandbyStarted(undefined);
+    if (target === 'standby') setStandby(undefined);
     else if (target === 'clock') enterStandby();
     else if (target === 'date' && forecastEnabled) setWeatherOverride(true);
     else if (target === 'forecast') setWeatherOverride(false);
@@ -117,6 +129,9 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
     if (target === 'date') window.location.reload();
     else if (target === 'clock' || target === 'standby') setDimmerOverride(current => !(current ?? scheduledDim));
     else setPhotoToggle(current => current + 1);
+  }, target => {
+    // Fullscreen needs the pointer-up activation, before waiting for a possible third tap.
+    if (target === 'standby') restoreStandbyFullscreen();
   });
 
   const clockStatus = alarm.snoozedUntil ? <>
@@ -141,7 +156,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
         widgetStatus={showWidget ? <TransitDisplay variant="widget" settings={transit.widget} now={+now} /> : undefined}
         onWeather={forecastEnabled ? () => setWeatherOverride(true) : undefined} photoToggle={photoToggle}
         hidden={standby} onStandby={enterStandby} />
-      {standbyStarted !== undefined && <StandbyClock started={standbyStarted} now={now} format={settings.format} leave={() => setStandbyStarted(undefined)} />}
+      {standbyState && <StandbyClock started={standbyState.started} now={now} format={settings.format} leave={leaveStandby} />}
       <FlightDisplay settings={settings.flights} now={now} paused={standby} />
       {!standby && !fullscreen && (!running || !window.matchMedia('(display-mode: standalone)').matches) &&
         <div className="display-tools">
