@@ -460,7 +460,7 @@ button:disabled { opacity: .55; cursor: default; }
   font-size: clamp(12px, 2.3vmin, 23px); line-height: 1.15; font-variant-numeric: tabular-nums;
 }
 .transit-widget-card {
-  flex: 0 1 8.2em; min-width: 0; padding: .45em .55em; text-align: left;
+  flex: 0 1 auto; width: 9.7em; min-width: 0; padding: .45em .55em; text-align: left;
   border-radius: .6em; color: #fff7ef; background: #211d27db;
 }
 .transit-widget-heading, .transit-widget-times { display: flex; justify-content: space-between; align-items: baseline; gap: .25em; }
