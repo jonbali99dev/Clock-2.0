@@ -1,0 +1,7 @@
+{
+  "name": "Room Clock & Display",
+  "short_name": "Room Clock",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}

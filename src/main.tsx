@@ -2,14 +2,13 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { authClient, SignIn } from './account';
 import { defaults, parseSettings, storageKey } from './clock';
-import { ClockView } from './clock-view';
+import { DisplayStage } from './display-stage';
 import { Editor, loadSettings } from './editor';
 import { isInstanceId, requestInstances } from './instances';
 import type { Instance } from './instances';
-import { clockApi, clockPath, clocksPath, editorPath, remote } from './remote';
+import { clockApi, clockPath, clocksPath, remote } from './remote';
 import type { ClockDetail, SavedClock } from './remote';
 import { isSlug } from './features';
-import { useWakeLock } from './wake-lock';
 import './style.css';
 
 type User = { id: string; email: string };
@@ -23,19 +22,6 @@ function TopBar({ children }: { children?: React.ReactNode }) {
   );
 }
 
-function DisplayStage({ item, notice, legacySettings }: {
-  item?: ClockDetail; notice?: string; legacySettings?: ReturnType<typeof loadSettings>;
-}) {
-  useWakeLock();
-  return (
-    <main className="display">
-      <ClockView settings={item?.settings ?? legacySettings ?? defaults} photos={item?.photos} />
-      <a className="back" href={item ? editorPath(item.slug) : '/control'}>{item ? '← Edit this clock' : '← Controller'}</a>
-      {notice && <p className="display-notice" role="status">{notice}</p>}
-    </main>
-  );
-}
-
 function NamedDisplay({ slug }: { slug: string }) {
   const [item, setItem] = useState<ClockDetail>();
   const [notice, setNotice] = useState('Loading clock…');
@@ -46,7 +32,8 @@ function NamedDisplay({ slug }: { slug: string }) {
     }).catch((error: Error) => { if (current) setNotice(error.message); });
     return () => { current = false; };
   }, [slug]);
-  return <DisplayStage item={item} notice={notice} />;
+  if (!item) return <main className="display display-loading"><p className="display-notice" role="status">{notice}</p></main>;
+  return <DisplayStage key={item.id} item={item} />;
 }
 
 function LegacyDisplay() {

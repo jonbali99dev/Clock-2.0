@@ -3,34 +3,30 @@ import type { FormEvent, ReactNode } from 'react';
 import { defaults, layouts, parseSettings, storageKey, themes } from './clock';
 import type { Settings } from './clock';
 import { effects, fits, shadowModes, slugFor } from './features';
-import type { Period } from './features';
 import type { Instance } from './instances';
 import { clockApi, clockPath, clocksPath, orderedPhotos, remote } from './remote';
 import type { ClockDetail, Photo, SavedClock } from './remote';
 import { ClockView } from './clock-view';
 import { photoUpload } from './photo-upload';
+import { AlarmControls, PeriodControl, WeatherControls } from './schedule-controls';
 
 export function loadSettings(key = storageKey) {
   try { return parseSettings(localStorage.getItem(key)); } catch { return defaults; }
 }
 
-function Feature({ title, enabled, onToggle, period, onPeriod, children }: {
-  title: string; enabled: boolean; onToggle: (enabled: boolean) => void;
-  period: Period; onPeriod: (period: Period) => void; children: ReactNode;
+function Feature({ title, enabled, open, onToggle, onOpen, children, timing }: {
+  title: string; enabled: boolean; open: boolean; onToggle: (enabled: boolean) => void;
+  onOpen: () => void; children: ReactNode; timing?: ReactNode;
 }) {
   return (
     <section className="feature">
-      <label className="feature-toggle"><input type="checkbox" checked={enabled} onChange={e => onToggle(e.target.checked)} /> {title}</label>
-      {enabled && <details open>
-        <summary>{title} settings</summary>
-        <fieldset className="period">
-          <legend>Active period · device time</legend>
-          <label>From <input type="time" required value={period.start} onChange={e => onPeriod({ ...period, start: e.target.value })} /></label>
-          <label>Until <input type="time" required value={period.end} onChange={e => onPeriod({ ...period, end: e.target.value })} /></label>
-          <small>{period.start === period.end ? 'All day' : 'Repeats daily'}</small>
-        </fieldset>
-        {children}
-      </details>}
+      <header>
+        <label className="feature-toggle"><input type="checkbox" checked={enabled} onChange={e => onToggle(e.target.checked)} /> {title}</label>
+        <button type="button" className="secondary-button" onClick={onOpen} disabled={!enabled} aria-expanded={enabled && open}
+          aria-label={`${open ? 'Collapse' : 'Expand'} ${title} settings`}>{open && enabled ? 'Hide' : 'Settings'}</button>
+      </header>
+      {enabled && open && <div className="feature-fields">{children}</div>}
+      {enabled && timing}
     </section>
   );
 }
@@ -55,6 +51,10 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const [busy, setWorking] = useState(false);
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [open, setOpen] = useState({ clock: true, photos: true, alarms: true, weather: true });
+  const expanded = Object.values(open).some(Boolean);
+  const toggle = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: !current[key] }));
+  const show = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: true }));
   const local = !item && !creating && !legacy;
   const pending = (value: boolean) => { setWorking(value); setBusy?.(value); };
 
@@ -88,16 +88,28 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
     finally { pending(false); }
   }
 
-  async function upload(file: File) {
-    if (!item || busy) return;
+  async function upload(files: File[]) {
+    if (!item || busy || !files.length) return;
     pending(true);
+    const errors: string[] = [];
+    let count = 0;
     try {
-      const data = await photoUpload(file);
-      const photo = await remote<Photo>(clockApi(item.slug) + '&photos=1', 'POST', { data });
-      setPhotos(current => [...current, photo].sort((a, b) => a.position - b.position));
-      setMessage('Photo uploaded. Refresh an open display to load it.');
-    } catch (error) { setMessage((error as Error).message); }
-    finally { pending(false); }
+      for (const [index, file] of files.entries()) {
+        if (photos.length + count >= 12) {
+          errors.push(`${files.length - index} skipped (12-photo limit)`);
+          break;
+        }
+        setMessage(`Uploading photo ${index + 1} of ${files.length}…`);
+        try {
+          const data = await photoUpload(file);
+          const photo = await remote<Photo>(clockApi(item.slug) + '&photos=1', 'POST', { data });
+          setPhotos(current => [...current, photo].sort((a, b) => a.position - b.position));
+          count++;
+        } catch (error) { errors.push(`${file.name}: ${(error as Error).message}`); }
+      }
+      const prefix = count ? `${count} photo${count === 1 ? '' : 's'} uploaded. Refresh an open display to load them.` : 'No photos uploaded.';
+      setMessage([prefix, ...errors].join(' '));
+    } finally { pending(false); }
   }
 
   const ordered = orderedPhotos(photos, settings.photos.order);
@@ -137,13 +149,17 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
         <div className="preview-footer"><span>Uses this device’s local time</span><span>{themes[settings.theme].label}</span></div>
       </section>
       <form className="settings" onSubmit={save}>
-        <header className="panel-heading"><h2>Appearance</h2><button type="button" className="reset" disabled={busy} onClick={() => update(defaults)}>Reset</button></header>
+        <header className="panel-heading"><h2>Display setup</h2><div className="setup-actions">
+          <button type="button" className="reset" disabled={busy} onClick={() => setOpen({ clock: !expanded, photos: !expanded, alarms: !expanded, weather: !expanded })}>{expanded ? 'Collapse all' : 'Expand all'}</button>
+          <button type="button" className="reset" disabled={busy} onClick={() => update(defaults)}>Reset</button>
+        </div></header>
         <fieldset className="fields" disabled={busy}>
           {!local && <label className="name-field">Clock name<input value={name} maxLength={60} required onChange={e => { setName(e.target.value); setDirty(true); setMessage(''); }} />
             {(item || slugFor(name)) && <small>{clockPath(item?.slug ?? slugFor(name))}</small>}
           </label>}
-          <Feature title="Clock" enabled={settings.clock.enabled} onToggle={enabled => clockUpdate({ enabled })}
-            period={settings.clock.period} onPeriod={period => clockUpdate({ period })}>
+          <Feature title="Clock" enabled={settings.clock.enabled} open={open.clock} onOpen={() => toggle('clock')}
+            onToggle={enabled => { clockUpdate({ enabled }); if (enabled) show('clock'); }}
+            timing={<PeriodControl title="Clock" value={settings.clock.period} change={period => clockUpdate({ period })} />}>
             <fieldset><legend>Theme</legend><div className="themes">
               {Object.entries(themes).map(([key, theme]) => <button type="button" key={key} className="theme" aria-pressed={settings.theme === key}
                 onClick={() => update({ theme: key as Settings['theme'], foreground: theme.foreground, background: theme.background })}>
@@ -159,6 +175,8 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
                 onClick={() => update({ format })}>{format}-hour</button>)}
             </div></fieldset>
             <Range label="Clock size" value={settings.clock.size} min={35} max={150} unit="%" onChange={size => clockUpdate({ size })} />
+            <Range label="Horizontal position" value={settings.clock.x} min={0} max={100} unit="%" onChange={x => clockUpdate({ x })} />
+            <Range label="Vertical position" value={settings.clock.y} min={0} max={100} unit="%" onChange={y => clockUpdate({ y })} />
             <label className="name-field">Text shadow<select value={settings.clock.shadow} onChange={e => clockUpdate({ shadow: e.target.value as Settings['clock']['shadow'] })}>
               {shadowModes.map(value => <option key={value}>{value}</option>)}
             </select></label>
@@ -171,8 +189,9 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
               <label><input type="checkbox" checked={settings.seconds} onChange={e => update({ seconds: e.target.checked })} /> Show seconds</label>
             </div>
           </Feature>
-          {!local && <Feature title="Photo carousel" enabled={settings.photos.enabled} onToggle={enabled => photoUpdate({ enabled })}
-            period={settings.photos.period} onPeriod={period => photoUpdate({ period })}>
+          {!local && <Feature title="Photo carousel" enabled={settings.photos.enabled} open={open.photos} onOpen={() => toggle('photos')}
+            onToggle={enabled => { photoUpdate({ enabled }); if (enabled) show('photos'); }}
+            timing={<PeriodControl title="Photo carousel" value={settings.photos.period} change={period => photoUpdate({ period })} />}>
             <div className="photo-options">
               <label className="name-field">Movement<select value={settings.photos.effect} onChange={e => photoUpdate({ effect: e.target.value as Settings['photos']['effect'] })}>
                 {effects.map(value => <option key={value}>{value}</option>)}
@@ -181,12 +200,14 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
                 {fits.map(value => <option key={value}>{value}</option>)}
               </select></label>
             </div>
-            <label className="name-field">Seconds per photo (0 for manual)<input type="number" min="0" max="300" required
+            <label className="name-field">Seconds per photo (0 keeps first photo)<input type="number" min="0" max="300" required
               value={settings.photos.interval} onChange={e => photoUpdate({ interval: Number(e.target.value) })} /></label>
+            <label className="feature-toggle"><input type="checkbox" checked={settings.photos.forceMotion}
+              onChange={e => photoUpdate({ forceMotion: e.target.checked })} /> Use transitions with reduced motion</label>
             <Range label="Photo dimming" min={0} max={85} value={settings.photos.dim} unit="%" onChange={dim => photoUpdate({ dim })} />
             {item ? <>
-              <label className="name-field">Upload photo ({photos.length}/12)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={photos.length >= 12}
-                onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(file); }} /></label>
+              <label className="name-field">Upload photos ({photos.length}/12)<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={photos.length >= 12}
+                onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ''; void upload(files); }} /></label>
               {photos.length > 0 && <ol className="photo-list">{ordered.map((photo, index) => <li key={photo.id}>
                 <img src={photo.url} alt={photo.caption || `Photo ${index + 1}`} />
                 <div className="photo-order">
@@ -196,6 +217,19 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
               </li>)}</ol>}
             </> : <small>Save the clock before uploading photos.</small>}
           </Feature>}
+          <Feature title="Alarms" enabled={settings.alarms.enabled} open={open.alarms} onOpen={() => toggle('alarms')}
+            onToggle={enabled => { update({ alarms: { ...settings.alarms, enabled } }); if (enabled) show('alarms'); }}
+            timing={<footer className="timing-row"><div><strong>Alarm times</strong><small>{settings.alarms.items
+              .filter(alarm => alarm.enabled).map(alarm => alarm.time).sort().join(' · ') || 'No alarms enabled'}</small></div></footer>}>
+            <AlarmControls settings={settings.alarms} change={alarms => update({ alarms })} />
+          </Feature>
+          <Feature title="Weather" enabled={settings.weather.enabled} open={open.weather} onOpen={() => toggle('weather')}
+            onToggle={enabled => { update({ weather: { ...settings.weather, enabled } }); if (enabled) show('weather'); }}
+            timing={settings.weather.scheduled && <PeriodControl title="Weather" value={settings.weather.period}
+              change={period => update({ weather: { ...settings.weather, period } })} />}>
+            <WeatherControls weather={settings.weather} alarms={settings.alarms.items}
+              change={patch => update({ weather: { ...settings.weather, ...patch } })} />
+          </Feature>
         </fieldset>
         <div className="settings-footer">
           {!local && <button className="button" disabled={busy || !name.trim() || (!!item && !dirty)}>
