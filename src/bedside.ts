@@ -1,9 +1,11 @@
+import { alarmTone } from './alarm-tones.ts';
+import type { AlarmTone } from './alarm-tones.ts';
 import { bounded, periodFrom, weekdays } from './features.ts';
 import type { Period } from './features.ts';
 
 export type Alarm = {
   id: string; name: string; enabled: boolean; time: string;
-  mode: 'weekly' | 'dates'; days: number[]; dates: string[]; snooze: number;
+  mode: 'weekly' | 'dates'; days: number[]; dates: string[]; snooze: number; tone: AlarmTone;
 };
 export type AlarmSettings = { enabled: boolean; items: Alarm[] };
 export type Place = { name: string; lat: number; lon: number };
@@ -36,6 +38,23 @@ export function alarmOccurrence(alarm: Alarm, now: Date) {
   const matched = alarm.mode === 'dates' ? alarm.dates.includes(date) : alarm.days.includes(now.getDay());
   return matched ? `${alarm.id}:${date}:${alarm.time}` : null;
 }
+export function upcomingAlarm(settings: AlarmSettings, now: Date) {
+  if (!settings.enabled) return;
+  const horizon = +now + 8 * 3600_000;
+  let next: number | undefined;
+  for (const dayOffset of [0, 1]) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset);
+    for (const alarm of settings.items) {
+      if (!alarm.enabled || !(alarm.mode === 'dates' ? alarm.dates.includes(localDate(day)) : alarm.days.includes(day.getDay()))) continue;
+      const [hour, minute] = alarm.time.split(':').map(Number);
+      const time = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
+      if (wallTime(time) !== alarm.time || +time <= +now || +time > horizon) continue;
+      if (next === undefined || +time < next) next = +time;
+    }
+  }
+  return next;
+}
+
 const idIsValid = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9-]{1,64}$/.test(value);
 const toRecord = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {};
 
@@ -50,7 +69,7 @@ export function alarmsFrom(value: unknown): AlarmSettings {
       enabled: row.enabled === true, time: periodFrom({ start: row.time as string }).start,
       mode: row.mode === 'dates' ? 'dates' : 'weekly', days: weekdays(row.days),
       dates: Array.isArray(row.dates) ? [...new Set<string>(row.dates.filter(calendarDate))].sort().slice(0, 24) : [],
-      snooze: bounded(row.snooze, 0, 60, 9),
+      snooze: bounded(row.snooze, 0, 60, 9), tone: alarmTone(row.tone),
     });
   }
   return { enabled: config.enabled === true, items: [...items.values()] };

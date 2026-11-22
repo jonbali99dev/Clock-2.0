@@ -1,3 +1,4 @@
+import { FlightControls } from './flight-controls';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { defaults, layouts, parseSettings, storageKey, themes } from './clock';
@@ -51,7 +52,7 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const [busy, setWorking] = useState(false);
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
-  const [open, setOpen] = useState({ clock: true, photos: true, alarms: true, weather: true });
+  const [open, setOpen] = useState({ clock: true, photos: true, alarms: true, weather: true, flights: true });
   const expanded = Object.values(open).some(Boolean);
   const toggle = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: !current[key] }));
   const show = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: true }));
@@ -150,7 +151,7 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
       </section>
       <form className="settings" onSubmit={save}>
         <header className="panel-heading"><h2>Display setup</h2><div className="setup-actions">
-          <button type="button" className="reset" disabled={busy} onClick={() => setOpen({ clock: !expanded, photos: !expanded, alarms: !expanded, weather: !expanded })}>{expanded ? 'Collapse all' : 'Expand all'}</button>
+          <button type="button" className="reset" disabled={busy} onClick={() => setOpen({ clock: !expanded, photos: !expanded, alarms: !expanded, weather: !expanded, flights: !expanded })}>{expanded ? 'Collapse all' : 'Expand all'}</button>
           <button type="button" className="reset" disabled={busy} onClick={() => update(defaults)}>Reset</button>
         </div></header>
         <fieldset className="fields" disabled={busy}>
@@ -229,6 +230,13 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
               change={period => update({ weather: { ...settings.weather, period } })} />}>
             <WeatherControls weather={settings.weather} alarms={settings.alarms.items}
               change={patch => update({ weather: { ...settings.weather, ...patch } })} />
+          </Feature>
+          <Feature title="Overhead flights" enabled={settings.flights.enabled} open={open.flights} onOpen={() => toggle('flights')}
+            onToggle={enabled => { update({ flights: { ...settings.flights, enabled } }); if (enabled) show('flights'); }}
+            timing={<PeriodControl title="Overhead flights" value={settings.flights.period}
+              change={period => update({ flights: { ...settings.flights, period } })} />}>
+            <FlightControls settings={settings.flights} weather={settings.weather}
+              change={patch => update({ flights: { ...settings.flights, ...patch } })} />
           </Feature>
         </fieldset>
         <div className="settings-footer">

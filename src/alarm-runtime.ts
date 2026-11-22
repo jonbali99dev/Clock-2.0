@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { alarmOccurrence } from './bedside';
 import type { Alarm, AlarmSettings } from './bedside';
+import { tonePath } from './alarm-tones';
+import type { AlarmTone } from './alarm-tones';
 
 type Ring = { key: string; alarm: Alarm };
 type Ledger = {
@@ -24,12 +26,20 @@ export function useAlarms(settings: AlarmSettings, scope: string, notify: (event
   const ledger = useRef(initialLedger);
   const queued = useRef(new Set<string>());
   const [rings, setRings] = useState<Ring[]>([]);
-  const [snoozedUntil, setSnoozedUntil] = useState<number>();
+  const [snooze, setSnooze] = useState<{ id: string; due: number }>();
   const emit = useRef(notify);
   useEffect(() => { emit.current = notify; }, [notify]);
 
   function persist() {
     try { localStorage.setItem(key, JSON.stringify(ledger.current)); } catch { /* Alarm remains available in this tab. */ }
+  }
+
+  function refreshSnooze() {
+    const next = settings.items.flatMap(alarm => {
+      const pending = ledger.current.snoozes[alarm.id];
+      return alarm.enabled && pending ? [{ id: alarm.id, due: pending.due }] : [];
+    }).sort((a, b) => a.due - b.due)[0];
+    setSnooze(current => current?.id === next?.id && current?.due === next?.due ? current : next);
   }
 
   useEffect(() => {
@@ -71,8 +81,7 @@ export function useAlarms(settings: AlarmSettings, scope: string, notify: (event
         setRings(current => [...current, ...ready]);
         for (const ring of ready) emit.current('ring', ring.alarm.id);
       }
-      const pending = settings.items.flatMap(alarm => alarm.enabled && saved.snoozes[alarm.id] ? [saved.snoozes[alarm.id].due] : []);
-      setSnoozedUntil(pending.length ? Math.min(...pending) : undefined);
+      refreshSnooze();
     }
     check();
     const timer = window.setInterval(check, 500);
@@ -93,50 +102,58 @@ export function useAlarms(settings: AlarmSettings, scope: string, notify: (event
     if (snooze && current.alarm.snooze > 0) {
       const due = Date.now() + current.alarm.snooze * 60_000;
       ledger.current.snoozes[current.alarm.id] = { key: current.key, due };
-      setSnoozedUntil(due);
+      refreshSnooze();
     } else emit.current('dismiss', current.alarm.id);
     persist();
     setRings(items => items.slice(1));
   }
-  return { ring: rings[0], snoozedUntil, resolve, count: rings.length };
+  function cancelSnooze() {
+    if (!snooze) return;
+    delete ledger.current.snoozes[snooze.id];
+    persist();
+    refreshSnooze();
+  }
+
+  return { ring: rings[0], snoozedUntil: settings.enabled ? snooze?.due : undefined, cancelSnooze, resolve, count: rings.length };
 }
 
-export function useAlarmSound(ringing: boolean) {
-  const audio = useRef<AudioContext | null>(null);
-  const [armed, setArmed] = useState(false);
+export function useAlarmSound(ringTone: AlarmTone | undefined, previewTone: AlarmTone) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const attempt = useRef(0);
+  const [state, setState] = useState<'idle' | 'ready' | 'playing' | 'blocked' | 'error'>('idle');
 
-  function enableSound() {
+  async function play(tone: AlarmTone, loop: boolean) {
+    const element = audio.current;
+    if (!element) return;
+    const request = ++attempt.current;
+    const src = tonePath(tone);
+    if (element.getAttribute('src') !== src) element.src = src;
+    element.loop = loop;
+    element.muted = false;
+    element.currentTime = 0;
     try {
-      const Context = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!audio.current && Context) audio.current = new Context();
-      const context = audio.current;
-      if (context) void context.resume().then(() => setArmed(context.state === 'running')).catch(() => {});
-    } catch { /* A visible alarm can still ring without audio. */ }
+      await element.play();
+      if (request === attempt.current) setState(loop ? 'playing' : 'ready');
+    } catch (error) {
+      if (request === attempt.current) setState(error instanceof DOMException && error.name === 'NotAllowedError' ? 'blocked' : 'error');
+    }
   }
 
   useEffect(() => {
-    const context = audio.current;
-    if (!context || !armed || !ringing) return;
-    const sound = () => {
-      if (context.state !== 'running') return;
-      for (const delay of [0, .24, .48]) {
-        const start = context.currentTime + delay;
-        const tone = context.createOscillator();
-        const volume = context.createGain();
-        tone.type = 'sine';
-        tone.frequency.value = 740;
-        volume.gain.setValueAtTime(.001, start);
-        volume.gain.exponentialRampToValueAtTime(.21, start + .025);
-        volume.gain.exponentialRampToValueAtTime(.001, start + .16);
-        tone.connect(volume).connect(context.destination);
-        tone.start(start);
-        tone.stop(start + .17);
-      }
+    if (!ringTone) return;
+    const element = audio.current;
+    void play(ringTone, true);
+    return () => {
+      ++attempt.current;
+      element?.pause();
+      setState(current => current === 'playing' ? 'ready' : current);
     };
-    sound();
-    const timer = window.setInterval(sound, 1800);
-    return () => window.clearInterval(timer);
-  }, [armed, ringing]);
-  useEffect(() => () => { void audio.current?.close().catch(() => {}); }, []);
-  return { armed, enableSound };
+  }, [ringTone]);
+
+  useEffect(() => {
+    const element = audio.current;
+    return () => element?.pause();
+  }, []);
+
+  return { audio, state, test: () => void play(ringTone ?? previewTone, !!ringTone) };
 }

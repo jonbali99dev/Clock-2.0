@@ -8,7 +8,7 @@ import type { Photo } from './remote';
 
 const noPhotos: Photo[] = [];
 
-export function ClockView({ settings, photos = noPhotos, overlay, weatherVisible = false }: { settings: Settings; photos?: Photo[]; overlay?: ReactNode; weatherVisible?: boolean }) {
+export function ClockView({ settings, photos = noPhotos, overlay, weatherVisible = false, clockStatus }: { settings: Settings; photos?: Photo[]; overlay?: ReactNode; weatherVisible?: boolean; clockStatus?: ReactNode }) {
   const [slide, setSlide] = useState(0);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -59,6 +59,7 @@ export function ClockView({ settings, photos = noPhotos, overlay, weatherVisible
           )}
         </div>
         {settings.date && <div className="date">{date}</div>}
+        {clockStatus && <div className="clock-status">{clockStatus}</div>}
       </div></div>}
         </div>
         {overlay}

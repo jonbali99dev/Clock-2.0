@@ -13,7 +13,7 @@ export async function photoUpload(file: File) {
         img.onerror = () => reject(new Error('Could not read this image.'));
         img.src = url;
       });
-      const ratio = Math.min(1, 1920 / Math.max(image.naturalWidth, image.naturalHeight));
+      const ratio = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
       canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
@@ -23,7 +23,7 @@ export async function photoUpload(file: File) {
       source = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
         if (blob) resolve(blob);
         else reject(new Error('Could not resize this image.'));
-      }, 'image/jpeg', .82));
+      }, 'image/webp', .82));
     } finally { URL.revokeObjectURL(url); }
   }
   if (source.size > 2_500_000) throw new Error('The resized image is too large. Choose a smaller image.');

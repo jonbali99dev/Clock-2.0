@@ -27,7 +27,7 @@ export function WeatherDisplay({ settings, now, visible, shadow }: {
   const uvLevel = uv == null ? '' : uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
   return (
     <aside className={`weather-display weather-${settings.side} shadow-${shadow}`} aria-label="Daily weather forecast">
-      <div className="weather-title"><strong>{settings.name || 'Weather'}</strong>
+      <div className="weather-title"><strong>{settings.name.split(',')[0] || 'Weather'}</strong>
         {forecast && <small>{new Date(forecast.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</small>}
       </div>
       {forecast ? <>
