@@ -1,22 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 
-type WakeStatus = 'waiting' | 'active' | 'unavailable';
+type WakeStatus = 'waiting' | 'active' | 'fallback' | 'unavailable';
 
 export function useWakeLock() {
   const retry = useRef<() => void>(() => {});
+  const startVideo = useRef<() => void>(() => {});
+  const interacted = useRef(false);
+  const video = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<WakeStatus>('waiting');
 
   useEffect(() => {
-    if (!navigator.wakeLock) {
-      setStatus('unavailable');
-      return;
-    }
-
     let lock: WakeLockSentinel | undefined;
     let stopped = false;
     let requesting = false;
     let timer = 0;
     let delay = 5000;
+    const player = video.current;
+    let playing = false;
+
+    function tryVideo() {
+      if (!player || !interacted.current || stopped || document.visibilityState !== 'visible' ||
+          (lock && !lock.released) || playing || !player.paused) return;
+      playing = true;
+      void player.play().then(() => {
+        if (stopped || document.visibilityState !== 'visible' || (lock && !lock.released)) player.pause();
+        else setStatus('fallback');
+      }).catch(() => {
+        if (!stopped && document.visibilityState === 'visible' && (!lock || lock.released)) setStatus('unavailable');
+      }).finally(() => { playing = false; });
+    }
 
     const clearRetry = () => {
       window.clearTimeout(timer);
@@ -25,11 +37,19 @@ export function useWakeLock() {
 
     const retryLater = (backoff: number) => {
       clearRetry();
-      if (!stopped && document.visibilityState === 'visible') timer = window.setTimeout(keepAwake, backoff);
+      if (!stopped && document.visibilityState === 'visible') timer = window.setTimeout(() => {
+        timer = 0;
+        void keepAwake();
+      }, backoff);
     };
 
     async function keepAwake() {
       if (stopped || document.visibilityState !== 'visible' || requesting || (lock && !lock.released)) return;
+      if (!navigator.wakeLock) {
+        if (!player || player.paused) setStatus('unavailable');
+        tryVideo();
+        return;
+      }
       clearRetry();
       requesting = true;
       try {
@@ -39,6 +59,7 @@ export function useWakeLock() {
           return;
         }
         lock = next;
+        player?.pause();
         delay = 5000;
         setStatus('active');
         const released = () => {
@@ -51,7 +72,8 @@ export function useWakeLock() {
         if (next.released) released();
       } catch {
         if (!stopped && document.visibilityState === 'visible') {
-          setStatus('unavailable');
+          if (!player || player.paused) setStatus('unavailable');
+          tryVideo();
           retryLater(delay);
           delay = Math.min(delay * 2, 60_000);
         }
@@ -60,10 +82,14 @@ export function useWakeLock() {
 
     const visibilityChange = () => {
       if (document.visibilityState === 'visible') void keepAwake();
-      else clearRetry();
+      else {
+        clearRetry();
+        player?.pause();
+      }
     };
 
-    retry.current = keepAwake;
+    retry.current = () => { if (!timer) void keepAwake(); };
+    startVideo.current = tryVideo;
     void keepAwake();
     document.addEventListener('visibilitychange', visibilityChange);
     document.addEventListener('fullscreenchange', keepAwake);
@@ -72,6 +98,7 @@ export function useWakeLock() {
     return () => {
       stopped = true;
       clearRetry();
+      player?.pause();
       document.removeEventListener('visibilitychange', visibilityChange);
       document.removeEventListener('fullscreenchange', keepAwake);
       window.removeEventListener('pageshow', keepAwake);
@@ -79,5 +106,9 @@ export function useWakeLock() {
       void lock?.release().catch(() => {});
     };
   }, []);
-  return { status, request: () => retry.current() };
+  return { video, status, request: () => {
+    interacted.current = true;
+    if (status === 'unavailable') startVideo.current();
+    retry.current();
+  } };
 }
