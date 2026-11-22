@@ -295,6 +295,10 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
               </select>
             </label>
             <TransitSourceControls settings={widget} change={widgetUpdate} limit={maxWidgetRoutes} />
+            <label className="name-field">Walk to stop (minutes, optional)
+              <input type="number" min={0} max={60} value={widget.walk ?? ''}
+                onChange={event => widgetUpdate({ walk: event.target.value === '' ? null : Number(event.target.value) })} />
+            </label>
           </Feature>}
           <Feature title="Weather" enabled={settings.weather.enabled} open={open.weather} onOpen={() => toggle('weather')}
             onToggle={enabled => { update({ weather: { ...settings.weather, enabled } }); if (enabled) show('weather'); }}

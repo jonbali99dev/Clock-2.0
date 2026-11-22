@@ -152,8 +152,8 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
       </video>
       <audio ref={sound.audio} preload="none" />
       <ClockView settings={settings} photos={item?.photos} overlay={overlay} weatherVisible={showWeather} clockStatus={clockStatus}
-        dateStatus={showTransit ? <TransitDisplay key={transitProfile.id} settings={transitProfile} now={+now} /> : undefined}
-        widgetStatus={showWidget ? <TransitDisplay variant="widget" settings={transit.widget} now={+now} /> : undefined}
+        dateStatus={showTransit ? <TransitDisplay format={settings.format} key={transitProfile.id} settings={transitProfile} now={+now} /> : undefined}
+        widgetStatus={showWidget ? <TransitDisplay format={settings.format} variant="widget" settings={transit.widget} now={+now} /> : undefined}
         onWeather={forecastEnabled ? () => setWeatherOverride(true) : undefined} photoToggle={photoToggle}
         hidden={standby} onStandby={enterStandby} />
       {standbyState && <StandbyClock started={standbyState.started} now={now} format={settings.format} leave={leaveStandby} />}

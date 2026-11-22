@@ -51,9 +51,9 @@ export function ClockPreview({ settings, photos, withoutPhotos, weather, transit
       <ClockView settings={settings} photos={photos} previewWithoutPhotos={withoutPhotos}
         previewForceClock={showTransit || (showWidget && forceWidget)} weatherVisible={weather}
         overlay={weather ? <WeatherDisplay settings={settings.weather} now={now} visible shadow={settings.clock.shadow} /> : undefined}
-        dateStatus={transit ? <TransitDisplay settings={transit} now={+now}
+        dateStatus={transit ? <TransitDisplay format={settings.format} settings={transit} now={+now}
           key={JSON.stringify([transit.id, transit.stop?.id, transit.stop?.platform, transit.routes])} /> : undefined}
-        widgetStatus={showWidget && widget ? <TransitDisplay variant="widget" settings={widget} now={+now}
+        widgetStatus={showWidget && widget ? <TransitDisplay format={settings.format} variant="widget" settings={widget} now={+now}
           key={JSON.stringify([widget.stop?.id, widget.stop?.platform, widget.routes])} /> : undefined} />
     </div>
   </div>;
