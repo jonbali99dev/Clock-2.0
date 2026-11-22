@@ -1,3 +1,4 @@
+import { AlarmSoundControl } from './alarm-sound-control';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -90,7 +91,7 @@ export function AlarmControls({ settings, change }: { settings: AlarmSettings; c
     <footer className="timing-row"><small>Alarm times use the display device clock.</small>
       <button type="button" className="secondary-button" disabled={settings.items.length >= 20} onClick={() => edit({
         id: window.crypto?.randomUUID?.() ?? 'alarm-' + Date.now(), name: '', enabled: true, time: '07:00',
-        mode: 'weekly', days: [...everyDay], dates: [], snooze: 9,
+        mode: 'weekly', days: [...everyDay], dates: [], snooze: 9, tone: 'classic',
       })}>Add alarm</button>
     </footer>
     {draft && <Dialog title={settings.items.some(item => item.id === draft.id) ? 'Edit alarm' : 'New alarm'} close={() => setDraft(undefined)}>
@@ -108,6 +109,7 @@ export function AlarmControls({ settings, change }: { settings: AlarmSettings; c
             <div className="weekday-picker">{draft.dates.map(value =>
               <button type="button" key={value} aria-label={`Remove date ${value}`} onClick={() => setDraft({ ...draft, dates: draft.dates.filter(day => day !== value) })}>{value} ×</button>)}</div>
           </div>}
+        <AlarmSoundControl tone={draft.tone} change={tone => setDraft({ ...draft, tone })} />
         <label className="name-field">Snooze in minutes (0 to turn off)
           <input type="number" min="0" max="60" value={draft.snooze} onChange={e => setDraft({ ...draft, snooze: Number(e.target.value) })} />
         </label>

@@ -1,0 +1,74 @@
+import { useEffect, useRef, useState } from 'react';
+import { activeAt } from './features';
+import type { Aircraft, FlightSettings } from './flights';
+
+type Pass = { aircraft: Aircraft; pass: number; expires: number; route?: string | null };
+
+export function FlightDisplay({ settings, now }: { settings: FlightSettings; now: Date }) {
+  const [pass, setPass] = useState<Pass>();
+  const shown = useRef(new Map<string, number>());
+  const enabled = settings.enabled && activeAt(settings.period, now);
+  useEffect(() => {
+    if (!enabled || settings.lat === null || settings.lon === null) return;
+    const coords = `lat=${settings.lat}&lon=${settings.lon}`;
+    const controller = new AbortController();
+    let timer = 0;
+    let inflight = false;
+    let backoff = 15_000;
+    async function poll() {
+      if (document.visibilityState !== 'visible' || inflight || controller.signal.aborted) return;
+      window.clearTimeout(timer);
+      inflight = true;
+      try {
+        const reply = await fetch(`/api/flights?${coords}&radius=${settings.radius}`, { signal: controller.signal });
+        if (!reply.ok) throw new Error('Flight feed unavailable');
+        const candidates: Aircraft[] = await reply.json();
+        if (controller.signal.aborted) return;
+        const time = Date.now();
+        for (const [id, timeShown] of shown.current) if (time - timeShown > 30 * 60_000) shown.current.delete(id);
+        const aircraft = candidates.find(item => !shown.current.has(item.id));
+        if (aircraft) {
+          shown.current.set(aircraft.id, time);
+          const passTime = time + aircraft.seconds * 1000;
+          setPass({ aircraft, pass: passTime, expires: Math.max(time, passTime) + settings.seconds * 1000 });
+          if (/^[A-Z0-9]{3,10}$/.test(aircraft.callsign)) {
+            fetch(`/api/flights?${coords}&route=${encodeURIComponent(aircraft.callsign)}`, { signal: controller.signal })
+              .then(response => response.ok ? response.json() : null)
+              .then(result => {
+                if (!controller.signal.aborted && result?.route) {
+                  setPass(current => current?.aircraft.id === aircraft.id ? { ...current, route: result.route } : current);
+                }
+              }).catch(() => {});
+          }
+        }
+        backoff = 15_000;
+      } catch { backoff = Math.min(backoff * 2, 120_000); }
+      finally {
+        inflight = false;
+        if (!controller.signal.aborted && document.visibilityState === 'visible') timer = window.setTimeout(poll, backoff);
+      }
+    }
+    const visibility = () => {
+      if (document.visibilityState === 'visible') void poll();
+      else window.clearTimeout(timer);
+    };
+    void poll();
+    document.addEventListener('visibilitychange', visibility);
+    return () => { controller.abort(); window.clearTimeout(timer); document.removeEventListener('visibilitychange', visibility); };
+  }, [enabled, settings.lat, settings.lon, settings.radius, settings.seconds]);
+
+  if (!enabled || !pass || +now > pass.expires) return null;
+  const { aircraft } = pass;
+  const relative = Math.round((pass.pass - +now) / 1000);
+  return <aside className="flight-overlay" aria-label="Aircraft overhead">
+    <p>{relative > 7 ? 'Approaching' : relative < -15 ? 'Recently overhead' : 'Passing overhead'}</p>
+    <h2>{aircraft.callsign || aircraft.registration || 'Aircraft overhead'}</h2>
+    {pass.route && <p className="flight-route">{pass.route}<small>Estimated route</small></p>}
+    <dl>
+      {aircraft.type && <div><dt>Aircraft</dt><dd>{aircraft.type}</dd></div>}
+      <div><dt>Altitude</dt><dd>{aircraft.altitude.toLocaleString()} m</dd></div>
+      <div><dt>Closest pass</dt><dd>{aircraft.distance < .1 ? Math.round(aircraft.distance * 1000) + ' m' : aircraft.distance.toFixed(1) + ' km'}</dd></div>
+    </dl>
+    <small><a href="https://adsb.lol/" target="_blank" rel="noreferrer">adsb.lol</a> · ODbL</small>
+  </aside>;
+}

@@ -69,7 +69,7 @@ export function clockHandler(config: Config, claim = false) {
         if (req.method !== 'POST') throw new HttpError(400, 'Choose a photo.');
         const bytes = await imageBytes(input.data);
         const id = randomUUID();
-        const key = `${clock.id}/${id}.jpg`;
+        const key = `${clock.id}/${id}.webp`;
         const caption = typeof input.caption === 'string' ? input.caption.slice(0, 100) : '';
         const uploadedUrl = await photoUrl(client, key);
         await writePhoto(client, key, bytes);

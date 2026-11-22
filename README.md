@@ -29,14 +29,28 @@ Use Node.js 24 or later. Run `npm ci`, then `npm run dev`.
   bucket. The account’s display reloads settings on open or refresh.
   Rotating already loaded photos and applying daily periods happen in
   the browser.
-- Open a display and tap **Fullscreen**. For alarms, tap **Fullscreen & enable
-  alarm sound**. If the browser offers no fullscreen API, try opening the page
+- Open a display and tap **Fullscreen**. For alarms, tap **Fullscreen & test
+  sound**. If the browser offers no fullscreen API, try opening the page
   from your Home Screen. Leave the display visible and awake. Browser alarms
   depend on an open page, permitted audio, and OS wake-lock support.
 - Add multiple alarms with repeat days or specific dates and a per-alarm snooze.
   Set a weather city and choose an active period, an alarm trigger, or both.
   The forecast shows the local high, low, conditions and peak UV from
   [Open-Meteo](https://open-meteo.com/).
+
+- **Test alarm sound** plays the selected tone on the display device. Chrome
+  can block autoplay until you interact with that tab. If it does, the alarm
+  screen includes **Play alarm**. Also check Chrome’s site sound permission,
+  whether the tab is muted, and which speakers or headphones are selected.
+  Test again after a reload if Chrome clears the tab’s audio permission.
+- **Overhead flights** is opt-in. Set coordinates at the display site (or
+  use the forecast city centre), a pass radius, and how long the overlay
+  stays after the pass. It checks [adsb.lol](https://adsb.lol/) data every
+  15 seconds while visible and in its active period. Coverage varies.
+  Estimated routes appear when available. Clock settings still load on
+  refresh, and alarms take priority over the flight overlay.
+- New carousel uploads are resized to at most 1600 pixels on the long
+  edge and stored as WebP. **Remove** deletes the object from storage.
 
 For local account features, copy `.env.example` to `.env.local`, apply the
 SQL migrations in order to an isolated Neon branch, and configure Neon Auth

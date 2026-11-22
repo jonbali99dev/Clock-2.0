@@ -23,15 +23,15 @@ export async function imageBytes(data: unknown) {
     const image = sharp(Buffer.from(data, 'base64'), { limitInputPixels: 32_000_000 });
     const format = (await image.metadata()).format;
     if (!format || !['jpeg', 'png', 'webp'].includes(format)) throw new Error('Invalid format');
-    return await image.rotate().resize(1920, 1920, { fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: 83 }).toBuffer();
+    return await image.rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 78 }).toBuffer();
   } catch {
     throw new HttpError(400, 'Choose a valid JPEG, PNG, or WebP image.');
   }
 }
 
 export function writePhoto(client: S3Client, key: string, bytes: Buffer) {
-  return client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: bytes, ContentType: 'image/jpeg',
+  return client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: bytes, ContentType: 'image/webp',
     CacheControl: 'private, max-age=86400' }));
 }
 
