@@ -29,7 +29,8 @@ function DisplayGestureGuide() {
       <dl>
         <dt>2 taps on the clock</dt><dd>Enter or leave OLED standby.</dd>
         <dt>2 taps on the date or forecast</dt><dd>Open or close Weather when configured.</dd>
-        <dt>3 taps on the clock</dt><dd>Refresh the display and load saved settings.</dd>
+        <dt>3 taps on the date</dt><dd>Refresh the display and load saved settings.</dd>
+        <dt>3 taps on the clock</dt><dd>Toggle display dimming.</dd>
         <dt>3 taps elsewhere</dt><dd>Hide or restore the running photo carousel.</dd>
       </dl>
     </details>

@@ -13,7 +13,7 @@ export function tapCount(previous: Tap[], current: Tap) {
   return [...previous, current];
 }
 
-export function useDisplayGestures(onDouble: (target: TapTarget) => void, onTriple: (onClock: boolean) => void) {
+export function useDisplayGestures(onDouble: (target: TapTarget) => void, onTriple: (target: TapTarget) => void) {
   const sequence = useRef<Tap[]>([]);
   const startAt = useRef<{ x: number; y: number }>(undefined);
   const timer = useRef(0);
@@ -48,7 +48,7 @@ export function useDisplayGestures(onDouble: (target: TapTarget) => void, onTrip
       sequence.current = taps;
       if (taps.length === 3) {
         sequence.current = [];
-        actions.current.onTriple(taps.every(item => item.target === 'clock' || item.target === 'standby'));
+        actions.current.onTriple(taps.every(item => item.target === target) ? target : 'display');
       } else timer.current = window.setTimeout(finishDouble, tapWindow);
     },
     onPointerCancel() {
