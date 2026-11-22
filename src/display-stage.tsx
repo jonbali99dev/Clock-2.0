@@ -24,7 +24,6 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const [now, setNow] = useState(() => new Date());
   const [weatherUntil, setWeatherUntil] = useState(0);
   const [photoToggle, setPhotoToggle] = useState(0);
-  const [dimmerOverride, setDimmerOverride] = useState<boolean>();
   const [weatherOverride, setWeatherOverride] = useState<boolean>();
   const [standbyStarted, setStandbyStarted] = useState<number>();
   const standby = standbyStarted !== undefined;
@@ -83,11 +82,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const overlay = <WeatherDisplay settings={weather} now={now} visible={showWeather} shadow={settings.clock.shadow}
     onClose={() => setWeatherOverride(false)} />;
 
-  const scheduledIntensity = clockOpacity(settings, now);
-  const scheduledDim = settings.dimmer.enabled && activeAt(settings.dimmer.period, now);
-  useEffect(() => { setDimmerOverride(undefined); }, [scheduledDim]);
-  const fullIntensity = dimmerOverride === undefined
-    ? scheduledIntensity : dimmerOverride ? settings.dimmer.level / 100 : 1;
+  const fullIntensity = clockOpacity(settings, now);
   const enterStandby = () => {
     const time = Date.now();
     setNow(new Date(time));
@@ -99,7 +94,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
     else if (target === 'date') setWeatherOverride(true);
     else if (target === 'forecast') setWeatherOverride(false);
   }, onClock => {
-    if (onClock) setDimmerOverride(current => !(current ?? scheduledDim));
+    if (onClock) window.location.reload();
     else setPhotoToggle(current => current + 1);
   });
 
@@ -134,12 +129,6 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
       {!standby && !notice && message && <p className="display-notice" role="status">{message}
         <button type="button" onClick={() => setMessage('')} aria-label="Hide fullscreen instructions">×</button>
       </p>}
-      {!standby && !alarm.ring && <footer className="gesture-guide" aria-label="Display gestures">
-        <span>2 taps on clock · Standby</span>
-        {settings.date && forecastEnabled && <span>2 taps on date or forecast · Weather</span>}
-        <span>3 taps on clock · Dimmer</span>
-        {settings.photos.enabled && !!item?.photos.length && <span>3 taps elsewhere · Photos</span>}
-      </footer>}
       {alarm.ring && <section className="alarm-overlay" role="alertdialog" aria-label="Alarm ringing" aria-modal="true" key={alarm.ring.key}>
         <div className="alarm-card">
           <span>{alarm.count > 1 ? `Alarm · ${alarm.count} ringing` : 'Alarm'}</span>

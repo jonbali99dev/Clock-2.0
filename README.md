@@ -24,13 +24,13 @@ Clock 2.0 is already built and running. The latest verified feature release is P
 ### Display and gestures
 
 - The clock uses the device's time. It supports 12/24-hour formats, optional date and seconds, three layouts, colour presets and custom colours, adjustable size and position, and text shadows. **Clock without photos** can use separate layout, size, and position settings whenever photos are absent.
-- Use **Fullscreen** where Chrome supports it. The manifest supports opening from the Home Screen on compatible devices. The gesture guide is at the bottom of the normal display.
+- Use **Fullscreen** where Chrome supports it. The manifest supports opening from the Home Screen on compatible devices. The **Display gesture cheat sheet** is in the controller.
 
 | Gesture | What it does |
 | --- | --- |
 | Double-tap the clock | Enter OLED standby. A small dim clock moves clockwise to a different corner every 30 minutes on a black screen. Double-tap it again to return. |
 | Double-tap the date or forecast | Open or close Weather when configured. The date stays visible. |
-| Triple-tap the clock | Toggle dimming for the whole display, including overlays. The override clears on refresh or when the timed schedule changes state. |
+| Triple-tap the clock | Refresh the display and load saved settings. Works in OLED standby as well. |
 | Triple-tap elsewhere | Hide or restore the running photo carousel. The override clears at the next full rotation, when the active period ends, or on refresh. |
 
 - **Timed dimmer** is an opt-in daily schedule with adjustable intensity. It starts with a 22:00–07:00 schedule and 30% intensity when enabled. This dims page content. Device hardware controls actual brightness.
@@ -41,7 +41,7 @@ Clock 2.0 is already built and running. The latest verified feature release is P
 - **Photos** · Select multiple JPEG, PNG, or WebP files at once, up to 12 per clock. Configure order, rotation interval, fit, dimming, active hours, and instant, fade, slide, or zoom transitions. The motion option can enable transitions with Reduce Motion set. New uploads are resized to at most 1,600 pixels on the long edge and encoded as WebP. Images live in a private `clock-photos` bucket with time-limited signed reads. **Remove** deletes the stored object and its metadata. An open display picks up photo changes on refresh.
 - **Alarms** · Up to 20 per clock, with individual switches, labels, weekdays or exact dates, and snooze from 0 to 60 minutes. The active alarm fills the display with a dimmed backdrop, animated time, and Snooze and Stop controls. The next enabled alarm appears below the date within eight hours. An active snooze shows its end time and a cancel control. Alarms still run while the page is open in OLED standby.
 - **Alarm audio** · Select or preview Classic, High-intensity buzzer, Rapid buzzer, Chime, Bell, or Pulse in the editor. A tap on the display or Fullscreen primes audio quietly. **Play alarm** appears on the ringing screen if Chrome blocks playback. For a silent device, confirm site sound permission, tab mute, and the selected physical audio output. A speaker fault was confirmed on one device. Keep the display open and awake for web alarms.
-- **Weather** · Choose a city, units, and a left or right panel. Open it by gesture, on selected hours, when a linked alarm rings or stops, or in combination. It shows highs, lows, conditions, peak UV, and optional clothing tips. Conditions, peak rain probability, and the likeliest rain windows share a single row. Forecast data comes from Open-Meteo and its credit is in the controller. [Open-Meteo](https://open-meteo.com/)
+- **Weather** · Choose a city, units, and a left or right panel. Open it by gesture, on selected hours, when a linked alarm rings or stops, or in combination. The forecast uses a tall side panel in landscape and a bottom panel in portrait. It shows highs, lows, conditions, peak UV, peak rain probability, rain windows, and optional clothing tips. Forecast data comes from Open-Meteo and its credit is in the controller. [Open-Meteo](https://open-meteo.com/)
 - **Overhead flights** · Opt-in. Choose display-site coordinates, an active period, pass radius, and alert duration. The display checks fresh ADS-B data about every 15 seconds while visible and active, with backoff on failure. It shows a text-only fullscreen alert with callsign, aircraft type, altitude, closest pass, and estimated route when available. The default is 90 seconds after the estimated pass. OLED standby pauses checks. Alarms take priority. Coverage depends on the feed. [adsb.lol](https://adsb.lol/) · [Overhead reference project](https://github.com/jonbali99dev/Overhead)
 
 ## Development and releases

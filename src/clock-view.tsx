@@ -73,7 +73,7 @@ export function ClockView({
             }}>
               <div className={`time time--${appearance.layout}`} role={onStandby ? 'button' : 'img'} tabIndex={onStandby ? 0 : undefined}
                 onKeyDown={onStandby && keyboardAction(onStandby)}
-                aria-description={onStandby ? 'Double tap the clock or press Enter to enter standby.' : undefined}
+                aria-description={onStandby ? 'Double tap or press Enter for standby. Triple tap to refresh.' : undefined}
                 aria-label={`${hour}:${minute}${settings.seconds ? ':' + second : ''} ${period}`.trim()}>
                 <span aria-hidden="true">{hour}</span>
                 <span className="separator" aria-hidden="true">:</span>

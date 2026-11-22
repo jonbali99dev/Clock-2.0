@@ -22,6 +22,20 @@ function TopBar({ children }: { children?: React.ReactNode }) {
   );
 }
 
+function DisplayGestureGuide() {
+  return (
+    <details className="gesture-guide">
+      <summary>Display gesture cheat sheet</summary>
+      <dl>
+        <dt>2 taps on the clock</dt><dd>Enter or leave OLED standby.</dd>
+        <dt>2 taps on the date or forecast</dt><dd>Open or close Weather when configured.</dd>
+        <dt>3 taps on the clock</dt><dd>Refresh the display and load saved settings.</dd>
+        <dt>3 taps elsewhere</dt><dd>Hide or restore the running photo carousel.</dd>
+      </dl>
+    </details>
+  );
+}
+
 function NamedDisplay({ slug }: { slug: string }) {
   const [item, setItem] = useState<ClockDetail>();
   const [notice, setNotice] = useState('Loading clock…');
@@ -141,6 +155,7 @@ function AccountControl({ user, onSignOut }: { user: User; onSignOut: () => void
     <main className="workspace">
       <h1>Your clocks</h1>
       <p className="subtitle">{user.email}</p>
+      <DisplayGestureGuide />
       <section className="instance-picker" aria-label="Saved clocks">
         <label>Clock
           <select disabled={!clocks || busy}
@@ -212,7 +227,7 @@ createRoot(document.getElementById('root')!).render(
     : slug && !isSlug(slug) ? <DisplayStage notice="Clock not found." />
       : !slug && local ? <>
         <TopBar><a className="button" href="/control">Saved clocks</a><a className="secondary-button" href="/display">Open display</a></TopBar>
-        <main className="workspace"><h1>Local clock</h1><Editor /></main>
+        <main className="workspace"><h1>Local clock</h1><DisplayGestureGuide /><Editor /></main>
       </>
         : <AccountApp slug={slug} />,
 );
