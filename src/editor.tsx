@@ -72,6 +72,7 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const show = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: true }));
   const local = !item && !creating && !legacy;
   const widget = settings.transit.widget;
+  const widgetAppearance = settings.widgetAppearance;
   const canPreviewWidget = !local && transitConfigured(widget);
   const canPreviewWeather = settings.weather.lat !== null && settings.weather.lon !== null;
   const previewProfiles = local ? [] : settings.transit.profiles.filter(transitConfigured);
@@ -93,6 +94,8 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const photosOffUpdate = (patch: Partial<Settings['clock']['photosOff']>) =>
     clockUpdate({ photosOff: { ...settings.clock.photosOff, ...patch } });
   const dimmerUpdate = (patch: Partial<Settings['dimmer']>) => update({ dimmer: { ...settings.dimmer, ...patch } });
+  const widgetAppearanceUpdate = (patch: Partial<Settings['widgetAppearance']>) =>
+    update({ widgetAppearance: { ...widgetAppearance, ...patch } });
   const widgetUpdate = (patch: Partial<Settings['transit']['widget']>) =>
     update({ transit: { ...settings.transit, widget: { ...widget, ...patch } } });
   const photoUpdate = (patch: Partial<Settings['photos']>) => update({ photos: { ...settings.photos, ...patch } });
@@ -378,6 +381,24 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
             <FlightControls settings={settings.flights} weather={settings.weather}
               change={patch => update({ flights: { ...settings.flights, ...patch } })} />
           </Feature>
+          <section className="feature" aria-labelledby="widget-appearance-title">
+            <header><h3 id="widget-appearance-title">Widget appearance</h3></header>
+            <div className="feature-fields">
+              <div className="custom">
+                <label>Block colour<input type="color" value={widgetAppearance.background}
+                  onChange={event => widgetAppearanceUpdate({ background: event.target.value })} /></label>
+                <label>Text colour<input type="color" value={widgetAppearance.text}
+                  onChange={event => widgetAppearanceUpdate({ text: event.target.value })} /></label>
+              </div>
+              <Range label="Block opacity" value={widgetAppearance.opacity} min={0} max={100} unit="%"
+                onChange={opacity => widgetAppearanceUpdate({ opacity })} />
+              <Range label="Background blur" value={widgetAppearance.blur} min={0} max={24} unit=" px"
+                onChange={blur => widgetAppearanceUpdate({ blur })} />
+              <Range label="Widget text size" value={widgetAppearance.fontSize} min={75} max={140} unit="%"
+                onChange={fontSize => widgetAppearanceUpdate({ fontSize })} />
+              <small>Applies to Weather and both transit views. Times and countdowns stay white.</small>
+            </div>
+          </section>
         </fieldset>
         <div className="settings-footer">
           {!local && <button className="button" disabled={busy || !name.trim() || (!!item && !dirty)}>

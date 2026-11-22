@@ -57,8 +57,19 @@ export function ClockView({
     });
   }, [photoToggle, photosAvailable, photosScheduled, cycle]);
 
+  const widget = settings.widgetAppearance;
+  const widgetAlpha = Math.round(widget.opacity * 255 / 100).toString(16).padStart(2, '0');
+  const displayStyle = {
+    color: settings.foreground,
+    background: settings.background,
+    '--widget-surface': widget.background + widgetAlpha,
+    '--widget-text': widget.text,
+    '--widget-blur': `${widget.blur}px`,
+    '--widget-font-scale': widget.fontSize / 100,
+  } as CSSProperties;
+
   return (
-    <div hidden={hidden} className={`clock${settings.photos.forceMotion ? ' force-motion' : ''}`} style={{ color: settings.foreground, background: settings.background, '--clock-background': settings.background } as CSSProperties}>
+    <div hidden={hidden} className={`clock${settings.photos.forceMotion ? ' force-motion' : ''}`} style={displayStyle}>
       {settings.photos.enabled && ordered.length > 0 && (
         <div className="photo-stage" hidden={!showPhotos}>
           {ordered.map(photo => {

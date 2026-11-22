@@ -29,3 +29,14 @@ test('alarm brightness lasts at most 30 minutes and stops at the dimmer cutoff',
   assert.equal(alarmBrightnessUntil(dimmer, new Date(2026,10,23,6,10)), +new Date(2026,10,23,6,40));
   assert.equal(alarmBrightnessUntil(dimmer, new Date(2026,10,23,7)), +new Date(2026,10,23,7,30));
 });
+
+test('widget appearance defaults to white and validates older and customized settings', () => {
+  assert.deepEqual(parseSettings('{}').widgetAppearance, {
+    background: '#201c26', text: '#ffffff', opacity: 93, blur: 12, fontSize: 100,
+  });
+  assert.deepEqual(parseSettings(JSON.stringify({ widgetAppearance: {
+    background: '#123456', text: '#abc', opacity: 0, blur: 99, fontSize: 71,
+  } })).widgetAppearance, {
+    background: '#123456', text: '#ffffff', opacity: 0, blur: 24, fontSize: 75,
+  });
+});
