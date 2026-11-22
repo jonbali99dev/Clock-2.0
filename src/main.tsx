@@ -31,7 +31,7 @@ function DisplayGestureGuide() {
         <dt>2 taps on the date or forecast</dt><dd>Open or close Weather when configured.</dd>
         <dt>3 taps on the date</dt><dd>Refresh the display and load saved settings.</dd>
         <dt>3 taps on the clock</dt><dd>Toggle display dimming.</dd>
-        <dt>3 taps elsewhere</dt><dd>Hide or restore the running photo carousel.</dd>
+        <dt>3 taps elsewhere</dt><dd>Show or hide the enabled photo carousel, even outside its scheduled hours.</dd>
       </dl>
     </details>
   );
@@ -220,6 +220,11 @@ function AccountApp({ slug }: { slug?: string }) {
 }
 
 const path = window.location.pathname.replace(/\/$/, '');
+if (path === '/display' || path.startsWith('/display/')) {
+  document.documentElement.classList.add('clock-display-page');
+  document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#000000');
+}
 const slug = path.startsWith('/display/') ? path.slice('/display/'.length) : undefined;
 const local = new URLSearchParams(window.location.search).has('local');
 

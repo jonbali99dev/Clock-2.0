@@ -1,21 +1,21 @@
-import { bounded } from './features.ts';
+import { activeAt, bounded, periodFrom } from './features.ts';
+import type { Period } from './features.ts';
 
 export type TransitStop = { id: string; name: string; platform: boolean };
-export type TransitProfile = {
+export type TransitSource = { stop: TransitStop | null; routes: string; destination: string };
+export type TransitProfile = TransitSource & {
   id: string;
   name: string;
-  stop: TransitStop | null;
-  routes: string;
-  destination: string;
-  alarmId: string;
+  alarmIds: string[];
   walk: number;
   duration: number;
 };
-
-export type TransitSettings = { enabled: boolean; profiles: TransitProfile[] };
+export type TransitWidgetSettings = TransitSource & { enabled: boolean; scheduled: boolean; period: Period };
+export type TransitSettings = { enabled: boolean; profiles: TransitProfile[]; widget: TransitWidgetSettings };
 export type TransitLine = { route: string; mode: Departure['mode']; destinations: string[] };
 export const maxTransitProfiles = 8;
 export const maxTransitRoutes = 4;
+export const maxWidgetRoutes = 2;
 
 export type Departure = {
   route: string;
@@ -25,26 +25,33 @@ export type Departure = {
   estimated: number | null;
 };
 
-export function routeCodes(value: string) {
+export function routeCodes(value: string, limit = maxTransitRoutes) {
   return [...new Set(value.toUpperCase().split(/[\s,;/]+/)
-    .filter(code => /^[A-Z0-9-]{1,12}$/.test(code) && !['BUS', 'TRAIN', 'METRO'].includes(code)))].slice(0, maxTransitRoutes);
+    .filter(code => /^[A-Z0-9-]{1,12}$/.test(code) && !['BUS', 'TRAIN', 'METRO'].includes(code)))].slice(0, limit);
 }
 
 export function validStopId(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9:_-]{1,40}$/.test(value);
 }
 
-export function transitProfileFrom(value: unknown, id: string): TransitProfile {
-  const row = value as Partial<TransitProfile> | null | undefined;
+function transitSourceFrom(row: Partial<TransitSource> | null | undefined, limit = maxTransitRoutes): TransitSource {
   const stop = row?.stop;
   return {
-    id,
-    name: typeof row?.name === 'string' ? row.name.trim().slice(0, 60) : '',
     stop: validStopId(stop?.id) && typeof stop.name === 'string'
       ? { id: stop.id, name: stop.name.trim().slice(0, 160), platform: stop.platform === true } : null,
-    routes: typeof row?.routes === 'string' ? routeCodes(row.routes.slice(0, 80)).join(', ') : '',
+    routes: typeof row?.routes === 'string' ? routeCodes(row.routes.slice(0, 80), limit).join(', ') : '',
     destination: typeof row?.destination === 'string' ? row.destination.trim().slice(0, 80) : '',
-    alarmId: typeof row?.alarmId === 'string' ? row.alarmId.slice(0, 80) : '',
+  };
+}
+
+export function transitProfileFrom(value: unknown, id: string): TransitProfile {
+  const row = value as (Partial<TransitProfile> & { alarmId?: string }) | null | undefined;
+  const alarmIds = Array.isArray(row?.alarmIds) ? row.alarmIds : [row?.alarmId];
+  return {
+    ...transitSourceFrom(row),
+    id,
+    name: typeof row?.name === 'string' ? row.name.trim().slice(0, 60) : '',
+    alarmIds: [...new Set(alarmIds.filter((id): id is string => typeof id === 'string' && /^[a-zA-Z0-9-]{1,64}$/.test(id)))].slice(0, 20),
     walk: bounded(row?.walk, 0, 60, 8),
     duration: bounded(row?.duration, 5, 120, 45),
   };
@@ -59,20 +66,28 @@ export function transitFrom(value: unknown): TransitSettings {
         profiles.set(profile.id, transitProfileFrom(profile, profile.id));
       }
     }
-  } else if (row && typeof row === 'object') {
+  } else if (row && typeof row === 'object' && ('stop' in row || 'routes' in row)) {
     profiles.set('first', transitProfileFrom(row, 'first'));
   }
-  return { enabled: row?.enabled === true, profiles: [...profiles.values()] };
+  const widget = row?.widget;
+  return { enabled: row?.enabled === true, profiles: [...profiles.values()], widget: {
+    ...transitSourceFrom(widget, maxWidgetRoutes), enabled: widget?.enabled === true, scheduled: widget?.scheduled === true,
+    period: periodFrom(widget?.period),
+  } };
 }
 
-export function transitConfigured(profile: TransitProfile) {
+export function transitConfigured(profile: TransitSource) {
   return !!profile.stop && routeCodes(profile.routes).length > 0;
 }
 
 export function transitProfileForAlarm(settings: TransitSettings, alarmId: string) {
   if (!settings.enabled) return;
   const configured = settings.profiles.filter(transitConfigured);
-  return configured.find(profile => profile.alarmId === alarmId) ?? configured.find(profile => !profile.alarmId);
+  return configured.find(profile => profile.alarmIds.includes(alarmId)) ?? configured.find(profile => !profile.alarmIds.length);
+}
+
+export function transitWidgetActive(widget: TransitWidgetSettings, now: Date) {
+  return widget.enabled && transitConfigured(widget) && (!widget.scheduled || activeAt(widget.period, now));
 }
 
 export function transitStopParams(stop: TransitStop) {
@@ -87,11 +102,21 @@ export function departureChange(service: Departure) {
   return { minutes: Math.ceil(Math.abs(delta) / 60_000), early: delta < 0, severe: Math.abs(delta) > 180_000 };
 }
 
-export function transitOptions(departures: Departure[], routes: string[], destination: string, walk: number, now: number) {
-  const direction = destination.toLowerCase();
-  const eligible = departures.filter(service =>
+function upcomingDepartures(departures: Departure[], routes: string[], destination: string, now: number) {
+  const direction = destination.trim().toLowerCase();
+  return departures.filter(service =>
     routes.includes(service.route) && departureTime(service) >= now && service.destination.toLowerCase().includes(direction)
   ).sort((a, b) => departureTime(a) - departureTime(b));
+}
+
+export function widgetDepartures(departures: Departure[], routes: string[], destination: string, now: number) {
+  const selected = routes.slice(0, maxWidgetRoutes);
+  const upcoming = upcomingDepartures(departures, selected, destination, now);
+  return selected.map(route => upcoming.filter(service => service.route === route).slice(0, 3)).filter(row => row.length);
+}
+
+export function transitOptions(departures: Departure[], routes: string[], destination: string, walk: number, now: number) {
+  const eligible = upcomingDepartures(departures, routes, destination, now);
   return routes.flatMap(route => {
     const next = eligible.find(service => service.route === route);
     if (!next) return [];

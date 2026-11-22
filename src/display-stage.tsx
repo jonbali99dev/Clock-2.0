@@ -12,7 +12,7 @@ import { useWakeLock } from './wake-lock';
 import { useAlarms, useAlarmSound } from './alarm-runtime';
 import { WeatherDisplay } from './weather-display';
 import { TransitDisplay } from './transit-display';
-import { transitProfileForAlarm } from './transit';
+import { transitProfileForAlarm, transitWidgetActive } from './transit';
 
 type FullscreenNode = HTMLElement & { webkitRequestFullscreen?: () => void; webkitRequestFullScreen?: () => void };
 type FullscreenDocument = Document & { webkitFullscreenElement?: Element };
@@ -95,6 +95,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const showWeather = !standby && forecastEnabled && (weatherOverride ?? (weatherScheduled || weatherFromAlarm));
   const transitProfile = item && !standby && transitTrigger ? transitProfileForAlarm(transit, transitTrigger.id) : undefined;
   const showTransit = transitProfile && transitTrigger && +now < transitTrigger.time + transitProfile.duration * 60_000;
+  const showWidget = !!item && !standby && !alarm.ring && !showTransit && transitWidgetActive(transit.widget, now);
   const overlay = <WeatherDisplay settings={weather} now={now} visible={showWeather} shadow={settings.clock.shadow}
     onClose={() => setWeatherOverride(false)} />;
 
@@ -137,6 +138,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
       <audio ref={sound.audio} preload="none" />
       <ClockView settings={settings} photos={item?.photos} overlay={overlay} weatherVisible={showWeather} clockStatus={clockStatus}
         dateStatus={showTransit ? <TransitDisplay key={transitProfile.id} settings={transitProfile} now={+now} /> : undefined}
+        widgetStatus={showWidget ? <TransitDisplay variant="widget" settings={transit.widget} now={+now} /> : undefined}
         onWeather={forecastEnabled ? () => setWeatherOverride(true) : undefined} photoToggle={photoToggle}
         hidden={standby} onStandby={enterStandby} />
       {standbyStarted !== undefined && <StandbyClock started={standbyStarted} now={now} format={settings.format} leave={() => setStandbyStarted(undefined)} />}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { standbyCorner } from './display-cycle.ts';
+import { standbyCorner, carouselVisible } from './display-cycle.ts';
 import { rainForecast } from './rain.ts';
 
 test('the standby clock moves clockwise every thirty minutes from activation', () => {
@@ -20,4 +20,14 @@ test('rain holds separate local windows and includes midnight as an end time', (
   });
   assert.deepEqual(rainForecast('2026-11-22', { time, precipitation_probability: [12] }), { peak: 12, windows: [{ start: 0, end: 1 }] });
   assert.equal(rainForecast('2026-11-22', { time: [], precipitation_probability: [] }), null);
+});
+
+
+test('a manual carousel reveal can override inactive hours and clears at the schedule boundary', () => {
+  const shown = {scheduled:false, cycle:0, visible:true};
+  assert.equal(carouselVisible(false, 0, undefined), false);
+  assert.equal(carouselVisible(false, 2, shown), true);
+  assert.equal(carouselVisible(true, 2, shown), true);
+  assert.equal(carouselVisible(true, 2, {scheduled:true,cycle:2,visible:false}), false);
+  assert.equal(carouselVisible(true, 3, {scheduled:true,cycle:2,visible:false}), true);
 });
