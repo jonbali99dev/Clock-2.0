@@ -1,14 +1,23 @@
 import { defineConfig, loadEnv } from 'vite';
 import { instanceHandler } from './api/instances.ts';
+import { clockHandler } from './api/clocks.ts';
+import { authHandler } from './api/auth.ts';
 
 export default defineConfig(({ mode }) => {
-  const databaseUrl = process.env.DATABASE_URL ?? loadEnv(mode, process.cwd(), 'DATABASE_URL').DATABASE_URL;
+  const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
+  const config = {
+    databaseUrl: env.DATABASE_URL, authUrl: env.NEON_AUTH_URL, appOrigin: env.CLOCK_APP_ORIGIN,
+    s3Endpoint: env.CLOCK_S3_ENDPOINT, s3Region: env.CLOCK_S3_REGION,
+    s3Key: env.CLOCK_S3_KEY, s3Secret: env.CLOCK_S3_SECRET,
+  };
   return {
     build: { target: ['chrome87', 'safari13.1'] },
     plugins: [{
-      name: 'clock-instance-api',
+      name: 'clock-api',
       configureServer(server) {
-        server.middlewares.use('/api/instances', instanceHandler(databaseUrl, false));
+        server.middlewares.use('/api/instances', instanceHandler(config.databaseUrl, config));
+        server.middlewares.use('/api/clocks', clockHandler(config));
+        server.middlewares.use('/api/auth', authHandler(config));
       },
     }],
   };

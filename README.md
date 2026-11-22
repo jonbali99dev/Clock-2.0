@@ -8,22 +8,31 @@ Re use old devices as headsup display &amp; multifunctional clocks
 
 ## Run the clock locally
 
-Use Node.js 24 or later and run `npm ci` followed by `npm run dev`. Open
-`/control` to configure the clock. The local clock stores its settings in
-the current browser and shares them with the plain `/display` route.
+Use Node.js 24 or later. Run `npm ci`, then `npm run dev`.
 
-For saved displays, apply `migrations/001_display_instances.sql` to a Neon
-development branch and set its pooled `DATABASE_URL` in `.env.local`.
-Create a named display, then use the display selector to switch between
-instances. Each list belongs to the controller browser session. Keep that
-browser's site data to retain access. Open the copied display link on a
-spare device. Anyone with that link can view its clock settings. Saving in
-the controller updates the database. A display loads settings once on
-open or refresh and keeps rendering the last loaded layout if it loses
-connectivity.
+- Sign in at `/control` to create and edit up to ten saved clocks. Each clock
+  has a unique `/display/<slug>` URL generated from its original name. Renaming
+  the clock keeps its URL. Sign in with the same account on a display device,
+  then use **Edit this clock** to make changes directly from that device.
+- To move a clock saved under the previous browser-session system, sign in
+  from the original browser and choose it under **From this browser**.
+  Moving it generates a new account-only link. The previous link stops
+  retrieving its saved configuration.
+- Enable the clock or photo carousel to see each feature’s daily active
+  period and other settings. The periods use the display device’s local
+  time. Matching start and end times mean all day. The standalone
+  `/control?local=1` and `/display` routes still support a local clock.
+- Enable photos on a saved clock and upload up to 12 JPEG, PNG or WebP
+  images. Uploaded, resized images live in a private Neon Object Storage
+  bucket. The account’s display reloads settings on open or refresh.
+  Rotating already loaded photos and applying daily periods happen in
+  the browser.
 
-Run `npm test` for the clock tests and `npm run build` for TypeScript and
-the production build.
+For local account features, copy `.env.example` to `.env.local`, apply the
+SQL migrations in order to an isolated Neon branch, and configure Neon Auth
+with that branch’s app origin and a private `clock-photos` bucket. Use separate
+storage credentials and a pooled database connection for each environment.
+Run `npm test` and `npm run build` before merging.
 
 ## Start here in the next session
 

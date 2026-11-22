@@ -18,9 +18,14 @@
   "homepage": "https://github.com/jonbali99dev/Clock-2.0#readme",
   "private": true,
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1175.0",
+    "@aws-sdk/s3-request-presigner": "^3.1175.0",
+    "@neon/auth": "^0.8.2",
     "@neondatabase/serverless": "^1.2.1",
+    "@smithy/fetch-http-handler": "^5.8.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

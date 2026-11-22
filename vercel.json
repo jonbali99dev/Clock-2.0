@@ -2,7 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "rewrites": [
+    { "source": "/api/auth/:path*", "destination": "/api/auth?authPath=:path*" },
     { "source": "/control", "destination": "/index.html" },
-    { "source": "/display", "destination": "/index.html" }
+    { "source": "/display", "destination": "/index.html" },
+    { "source": "/display/:slug", "destination": "/index.html" }
   ]
 }
