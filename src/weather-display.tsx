@@ -44,7 +44,7 @@ export function WeatherDisplay({ settings, now, visible, shadow, onClose }: {
         <div className="weather-conditions">
           <strong>{weatherLabel(forecast.code)}</strong>
           <span>Rain <b>{rain ? rain.peak + '%' : '—'}</b></span>
-          {rain?.windows.length ? <span>
+          {rain?.windows.length ? <span className="weather-rain-times">
             <span className="rain-times-full">{rain.windows.map(({ start, end }) => `${hour(start)}:00–${hour(end)}:00`).join(' · ')}</span>
             <span className="rain-times-compact">{rain.windows.map(({ start, end }) => `${hour(start)}–${hour(end)}h`).join(' · ')}</span>
           </span> : <span>{rain ? 'No rain expected' : 'Timing unavailable'}</span>}
