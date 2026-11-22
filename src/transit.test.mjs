@@ -9,11 +9,11 @@ const service = (route, minutes, destination = 'City') => ({
   route, mode: 'Bus', destination, scheduled: time + minutes * 60_000, estimated: null,
 });
 
-test('finds the next departure for each route and respects the destination filter', () => {
+test('sorts upcoming departures and respects the destination filter', () => {
   const departures = [service('333', 12, 'Bondi'), service('333', 2), service('333', 3),
     service('333', 15), service('380', 8)];
   const rows = nextTransitDepartures(departures, ['333', '380'], '', time);
-  assert.deepEqual(rows.map(row => row.scheduled), [time + 120_000, time + 480_000]);
+  assert.deepEqual(rows.map(row => row.scheduled), [time + 120_000, time + 180_000]);
   assert.equal(nextTransitDepartures(departures, ['333'], 'bondi', time)[0].destination, 'Bondi');
 });
 
@@ -93,4 +93,12 @@ test('the standalone widget limits cards to two routes and follows the selected 
     service('304',2),service('352',3)], routeCodes(transit.widget.routes), '', time);
   assert.deepEqual(rows.map(row => row.route), ['333','304']);
   assert.equal(rows[0].scheduled,time+60_000);
+});
+
+test('the board shows the next two departures even on the same route and skips those inside prep time', () => {
+  const departures = [service('333',3), service('333',17), service('333',10), service('380',19)];
+  const rows = nextTransitDepartures(departures, ['380','333'], '', time, 5);
+  assert.deepEqual(rows.map(row => [row.route,row.scheduled]), [['333',time+600_000],['333',time+1_020_000]]);
+  assert.equal(parseSettings('{}').transit.widget.prep,0);
+  assert.equal(parseSettings('{"transit":{"widget":{"prep":12}}}').transit.widget.prep,12);
 });

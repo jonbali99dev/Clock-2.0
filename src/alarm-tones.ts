@@ -1,5 +1,6 @@
 export const tones = {
   classic: 'Classic',
+  'classic-phone': 'Classic phone ring',
   buzzer: 'High-intensity buzzer',
   rapid: 'Rapid buzzer',
   chime: 'Chime',

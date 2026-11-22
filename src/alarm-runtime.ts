@@ -4,7 +4,7 @@ import type { Alarm, AlarmSettings } from './bedside';
 import { tonePath } from './alarm-tones';
 import type { AlarmTone } from './alarm-tones';
 
-type Ring = { key: string; alarm: Alarm };
+type Ring = { key: string; alarm: Alarm; started: number };
 type Ledger = {
   fired: string[];
   active: Record<string, { key: string; started: number }>;
@@ -20,7 +20,7 @@ function loadLedger(key: string): Ledger {
   } catch { return { fired: [], active: {}, snoozes: {} }; }
 }
 
-export function useAlarms(settings: AlarmSettings, scope: string, notify: (event: 'ring' | 'dismiss', id: string) => void) {
+export function useAlarms(settings: AlarmSettings, scope: string, notify: (event: 'ring' | 'dismiss', id: string, started: number) => void) {
   const key = 'room-clock.alarms.' + scope;
   const [initialLedger] = useState(() => loadLedger(key));
   const ledger = useRef(initialLedger);
@@ -69,7 +69,7 @@ export function useAlarms(settings: AlarmSettings, scope: string, notify: (event
         if (active && !queued.current.has(alarm.id)) {
           if (+now - active.started < 10 * 60_000) {
             queued.current.add(alarm.id);
-            ready.push({ key: active.key, alarm });
+            ready.push({ key: active.key, alarm, started: active.started });
           } else {
             delete saved.active[alarm.id];
             changed = true;
@@ -79,7 +79,7 @@ export function useAlarms(settings: AlarmSettings, scope: string, notify: (event
       if (changed) persist();
       if (ready.length) {
         setRings(current => [...current, ...ready]);
-        for (const ring of ready) emit.current('ring', ring.alarm.id);
+        for (const ring of ready) emit.current('ring', ring.alarm.id, ring.started);
       }
       refreshSnooze();
     }
@@ -103,7 +103,7 @@ export function useAlarms(settings: AlarmSettings, scope: string, notify: (event
       const due = Date.now() + current.alarm.snooze * 60_000;
       ledger.current.snoozes[current.alarm.id] = { key: current.key, due };
       refreshSnooze();
-    } else emit.current('dismiss', current.alarm.id);
+    } else emit.current('dismiss', current.alarm.id, current.started);
     persist();
     setRings(items => items.slice(1));
   }
@@ -120,6 +120,7 @@ export function useAlarms(settings: AlarmSettings, scope: string, notify: (event
 export function useAlarmSound(ringTone: AlarmTone | undefined) {
   const audio = useRef<HTMLAudioElement>(null);
   const attempt = useRef(0);
+  const startedFromButton = useRef<AlarmTone>(undefined);
   const [state, setState] = useState<'idle' | 'ready' | 'playing' | 'blocked' | 'error'>('idle');
 
   async function play(tone: AlarmTone, loop: boolean) {
@@ -142,7 +143,8 @@ export function useAlarmSound(ringTone: AlarmTone | undefined) {
   useEffect(() => {
     if (!ringTone) return;
     const element = audio.current;
-    void play(ringTone, true);
+    if (startedFromButton.current !== ringTone) void play(ringTone, true);
+    startedFromButton.current = undefined;
     return () => {
       ++attempt.current;
       element?.pause();
@@ -169,5 +171,10 @@ export function useAlarmSound(ringTone: AlarmTone | undefined) {
     });
   }
 
-  return { audio, state, activate, retry: () => { if (ringTone) void play(ringTone, true); } };
+  function startFromButton(tone: AlarmTone) {
+    startedFromButton.current = tone;
+    void play(tone, true);
+  }
+
+  return { audio, state, activate, startFromButton, retry: () => { if (ringTone) void play(ringTone, true); } };
 }

@@ -8,9 +8,10 @@ export type TransitProfile = TransitSource & {
   name: string;
   alarmIds: string[];
   walk: number;
+  prep: number;
   duration: number;
 };
-export type TransitWidgetSettings = TransitSource & { enabled: boolean; scheduled: boolean; period: Period; walk: number | null };
+export type TransitWidgetSettings = TransitSource & { enabled: boolean; scheduled: boolean; period: Period; walk: number | null; prep: number };
 export type TransitSettings = { enabled: boolean; profiles: TransitProfile[]; widget: TransitWidgetSettings };
 export type TransitLine = { route: string; mode: Departure['mode']; destinations: string[] };
 export const maxTransitProfiles = 8;
@@ -53,6 +54,7 @@ export function transitProfileFrom(value: unknown, id: string): TransitProfile {
     name: typeof row?.name === 'string' ? row.name.trim().slice(0, 60) : '',
     alarmIds: [...new Set(alarmIds.filter((id): id is string => typeof id === 'string' && /^[a-zA-Z0-9-]{1,64}$/.test(id)))].slice(0, 20),
     walk: bounded(row?.walk, 0, 60, 8),
+    prep: bounded(row?.prep, 0, 120, 0),
     duration: bounded(row?.duration, 5, 120, 45),
   };
 }
@@ -72,7 +74,7 @@ export function transitFrom(value: unknown): TransitSettings {
   const widget = row?.widget;
   return { enabled: row?.enabled === true, profiles: [...profiles.values()], widget: {
     ...transitSourceFrom(widget, maxWidgetRoutes), enabled: widget?.enabled === true, scheduled: widget?.scheduled === true,
-    period: periodFrom(widget?.period),
+    period: periodFrom(widget?.period), prep: bounded(widget?.prep, 0, 120, 0),
     walk: typeof widget?.walk === 'number' && Number.isFinite(widget.walk) ? bounded(widget.walk, 0, 60, 0) : null,
   } };
 }
@@ -103,13 +105,10 @@ export function departureChange(service: Departure) {
   return { minutes: Math.ceil(Math.abs(delta) / 60_000), early: delta < 0, severe: Math.abs(delta) > 180_000 };
 }
 
-export function nextTransitDepartures(departures: Departure[], routes: string[], destination: string, now: number) {
+export function nextTransitDepartures(departures: Departure[], routes: string[], destination: string, now: number, prep = 0) {
   const direction = destination.trim().toLowerCase();
-  const upcoming = departures.filter(service =>
-    routes.includes(service.route) && departureTime(service) >= now && service.destination.toLowerCase().includes(direction)
-  ).sort((a, b) => departureTime(a) - departureTime(b));
-  return routes.flatMap(route => {
-    const next = upcoming.find(service => service.route === route);
-    return next ? [next] : [];
-  });
+  const ready = now + prep * 60_000;
+  return departures.filter(service =>
+    routes.includes(service.route) && departureTime(service) >= ready && service.destination.toLowerCase().includes(direction)
+  ).sort((a, b) => departureTime(a) - departureTime(b)).slice(0, 2);
 }
