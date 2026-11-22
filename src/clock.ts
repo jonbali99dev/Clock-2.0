@@ -1,3 +1,6 @@
+import { bounded, effects, fits, periodFrom, shadowModes } from './features.ts';
+import type { Period } from './features.ts';
+
 export const storageKey = 'room-clock.settings';
 
 export const themes = {
@@ -21,6 +24,8 @@ export type Settings = {
   background: string;
   date: boolean;
   seconds: boolean;
+  clock: { enabled: boolean; period: Period; size: number; shadow: typeof shadowModes[number] };
+  photos: { enabled: boolean; period: Period; interval: number; effect: typeof effects[number]; fit: typeof fits[number]; dim: number; order: string[] };
 };
 
 export const defaults: Settings = {
@@ -31,6 +36,8 @@ export const defaults: Settings = {
   background: themes.ember.background,
   date: true,
   seconds: false,
+  clock: { enabled: true, period: periodFrom(undefined), size: 100, shadow: 'soft' },
+  photos: { enabled: false, period: periodFrom(undefined), interval: 15, effect: 'fade', fit: 'cover', dim: 25, order: [] },
 };
 
 export function parseSettings(raw: string | null): Settings {
@@ -47,6 +54,22 @@ export function parseSettings(raw: string | null): Settings {
       background: color(stored.background, themes[theme].background),
       date: typeof stored.date === 'boolean' ? stored.date : defaults.date,
       seconds: stored.seconds === true,
+      clock: {
+        enabled: stored.clock?.enabled !== false,
+        period: periodFrom(stored.clock?.period),
+        size: bounded(stored.clock?.size, 35, 150, defaults.clock.size),
+        shadow: shadowModes.includes(stored.clock?.shadow) ? stored.clock.shadow : defaults.clock.shadow,
+      },
+      photos: {
+        enabled: stored.photos?.enabled === true,
+        period: periodFrom(stored.photos?.period),
+        interval: bounded(stored.photos?.interval, 0, 300, defaults.photos.interval),
+        effect: effects.includes(stored.photos?.effect) ? stored.photos.effect : defaults.photos.effect,
+        fit: fits.includes(stored.photos?.fit) ? stored.photos.fit : defaults.photos.fit,
+        dim: bounded(stored.photos?.dim, 0, 85, defaults.photos.dim),
+        order: Array.isArray(stored.photos?.order) ? [...new Set<string>(stored.photos.order
+          .filter((id: unknown) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id)).slice(0, 12))] : [],
+      },
     };
   } catch {
     return defaults;
