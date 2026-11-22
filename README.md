@@ -26,7 +26,9 @@ Use Node.js 24 or later. Run `npm ci`, then `npm run dev`.
 - Enable photos on a saved clock and select up to 12 JPEG, PNG or WebP
   images in one batch. The carousel rotates automatically on the display.
   The faded photo icon hides or restores photos for the current rotation.
-  An active period ending or a reload also clears that override.
+  An active period ending or a reload also clears that override. In **Clock**,
+  enable **Use a separate layout** to set the clock style, size and position
+  independently when there are no photos on screen.
   Uploaded, resized images live in a private Neon Object Storage
   bucket. The account’s display reloads settings on open or refresh.
   Rotating already loaded photos and applying daily periods happen in
@@ -36,12 +38,17 @@ Use Node.js 24 or later. Run `npm ci`, then `npm run dev`.
   enter or leave OLED standby. Standby shows only a small, dim clock on
   black and moves it to a new corner every 30 minutes. Alarms still ring.
   Browser alarms depend on an open page, permitted audio, and OS wake-lock
-  support.
+  support. The display automatically requests screen wake lock and retries
+  if Chrome releases it or temporarily refuses it. The device can still
+  suspend a page when it is locked, hidden or affected by power saving.
+- Enable **Timed dimmer** to lower the clock's intensity during a schedule.
+  It defaults to 22:00–07:00. Alarm alerts stay at full page intensity.
 - Add multiple alarms with repeat days or specific dates and a per-alarm snooze.
   Set a weather city and choose an active period, an alarm trigger, or both.
   The forecast shows the local high, low, conditions, peak UV, and the
   peak rain chance with its likeliest time windows from
-  [Open-Meteo](https://open-meteo.com/).
+  [Open-Meteo](https://open-meteo.com/). With Weather enabled, double-tap
+  the date to see the forecast, then double-tap the forecast to return.
 - Use **Preview sound** in the alarm editor to audition sounds. Tapping the
   display or entering fullscreen prepares the display’s audio quietly. If
   Chrome blocks autoplay, the ringing screen includes **Play alarm**.

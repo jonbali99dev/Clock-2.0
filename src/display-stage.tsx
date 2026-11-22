@@ -22,9 +22,15 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const [message, setMessage] = useState('');
   const [now, setNow] = useState(() => new Date());
   const [weatherUntil, setWeatherUntil] = useState(0);
+  const [weatherOverride, setWeatherOverride] = useState<boolean>();
   const [standbyStarted, setStandbyStarted] = useState<number>();
   const standby = standbyStarted !== undefined;
   const wake = useWakeLock();
+  const weather = settings.weather;
+  const forecastEnabled = weather.enabled && weather.lat !== null && weather.lon !== null;
+  const weatherScheduled = weather.scheduled && activeAt(weather.period, now);
+  const weatherFromAlarm = +now < weatherUntil;
+  useEffect(() => { setWeatherOverride(undefined); }, [weatherScheduled, weatherUntil, weatherFromAlarm]);
 
   const alarm = useAlarms(settings.alarms, item?.id ?? window.location.hash ?? 'local', (event, id) => {
     const { weather } = settings;
@@ -56,7 +62,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   }, []);
 
   async function start() {
-    wake();
+    wake.request();
     const element = stage.current;
     if (!element) return;
     setRunning(true);
@@ -70,10 +76,9 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
     } catch { setMessage('Fullscreen is unavailable. Try your browser’s fullscreen or Home Screen option.'); }
   }
 
-  const weather = settings.weather;
-  const showWeather = !standby && weather.enabled && weather.lat !== null && weather.lon !== null &&
-    ((weather.scheduled && activeAt(weather.period, now)) || +now < weatherUntil);
-  const overlay = <WeatherDisplay settings={weather} now={now} visible={showWeather} shadow={settings.clock.shadow} />;
+  const showWeather = !standby && forecastEnabled && (weatherOverride ?? (weatherScheduled || weatherFromAlarm));
+  const overlay = <WeatherDisplay settings={weather} now={now} visible={showWeather} shadow={settings.clock.shadow}
+    onClose={() => setWeatherOverride(false)} />;
 
   const clockStatus = alarm.snoozedUntil ? <>
     <span>Snoozed until {timeLabel(alarm.snoozedUntil)}</span>
@@ -83,10 +88,11 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   return (
     <main className="display" ref={stage}
       onPointerDown={event => { if (hasAlarm && event.pointerType === 'mouse') sound.activate(); }}
-      onPointerUp={() => { if (hasAlarm) sound.activate(); }}
+      onPointerUpCapture={() => { wake.request(); if (hasAlarm) sound.activate(); }}
       onKeyDown={() => { if (hasAlarm) sound.activate(); }}>
       <audio ref={sound.audio} preload="none" />
       <ClockView settings={settings} photos={item?.photos} overlay={overlay} weatherVisible={showWeather} clockStatus={clockStatus}
+        onWeather={forecastEnabled ? () => setWeatherOverride(true) : undefined} replaceDate={showWeather && weatherOverride === true}
         hidden={standby} onStandby={() => { const time = Date.now(); setNow(new Date(time)); setStandbyStarted(time); }} />
       {standbyStarted !== undefined && <StandbyClock started={standbyStarted} now={now} format={settings.format} leave={() => setStandbyStarted(undefined)} />}
       <FlightDisplay settings={settings.flights} now={now} paused={standby} />
@@ -94,6 +100,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
         <div className="display-tools">
           <button type="button" onClick={() => { if (hasAlarm) sound.activate(); void start(); }}>Fullscreen</button>
         </div>}
+      {!standby && !alarm.ring && wake.status === 'unavailable' && <p className="wake-warning" role="status">Screen wake lock unavailable</p>}
       {!standby && notice && <p className="display-notice" role="status">{notice}</p>}
       {!standby && !notice && message && <p className="display-notice" role="status">{message}
         <button type="button" onClick={() => setMessage('')} aria-label="Hide fullscreen instructions">×</button>

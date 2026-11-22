@@ -2,7 +2,7 @@ import { flightSettings } from './flights.ts';
 import type { FlightSettings } from './flights.ts';
 import { alarmsFrom, weatherFrom } from './bedside.ts';
 import type { AlarmSettings, Weather } from './bedside.ts';
-import { bounded, effects, fits, periodFrom, shadowModes } from './features.ts';
+import { activeAt, bounded, effects, fits, periodFrom, shadowModes } from './features.ts';
 import type { Period } from './features.ts';
 
 export const storageKey = 'room-clock.settings';
@@ -20,6 +20,8 @@ export const layouts = {
   minimal: 'Minimal',
 };
 
+type ClockAppearance = { layout: keyof typeof layouts; size: number; x: number; y: number };
+
 export type Settings = {
   theme: keyof typeof themes;
   layout: keyof typeof layouts;
@@ -28,7 +30,8 @@ export type Settings = {
   background: string;
   date: boolean;
   seconds: boolean;
-  clock: { x: number; y: number; enabled: boolean; period: Period; size: number; shadow: typeof shadowModes[number] };
+  clock: { x: number; y: number; enabled: boolean; period: Period; size: number; shadow: typeof shadowModes[number]; photosOff: ClockAppearance & { enabled: boolean } };
+  dimmer: { enabled: boolean; level: number; period: Period };
   alarms: AlarmSettings;
   flights: FlightSettings;
   weather: Weather;
@@ -46,7 +49,8 @@ export const defaults: Settings = {
   alarms: alarmsFrom(undefined),
   flights: flightSettings(undefined),
   weather: weatherFrom(undefined),
-  clock: { x: 50, y: 50, enabled: true, period: periodFrom(undefined), size: 100, shadow: 'soft' },
+  clock: { x: 50, y: 50, enabled: true, period: periodFrom(undefined), size: 100, shadow: 'soft', photosOff: { enabled: false, layout: 'classic', size: 125, x: 50, y: 50 } },
+  dimmer: { enabled: false, level: 30, period: { start: '22:00', end: '07:00' } },
   photos: { forceMotion: true, enabled: false, period: periodFrom(undefined), interval: 15, effect: 'fade', fit: 'cover', dim: 25, order: [] },
 };
 
@@ -56,9 +60,11 @@ export function parseSettings(raw: string | null): Settings {
     const theme = Object.hasOwnProperty.call(themes, stored.theme) ? stored.theme as Settings['theme'] : defaults.theme;
     const color = (value: unknown, fallback: string) =>
       typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+    const layout = (value: unknown, fallback: keyof typeof layouts) =>
+      typeof value === 'string' && Object.hasOwnProperty.call(layouts, value) ? value as keyof typeof layouts : fallback;
     return {
       theme,
-      layout: Object.hasOwnProperty.call(layouts, stored.layout) ? stored.layout : defaults.layout,
+      layout: layout(stored.layout, defaults.layout),
       format: stored.format === '24' ? '24' : '12',
       foreground: color(stored.foreground, themes[theme].foreground),
       background: color(stored.background, themes[theme].background),
@@ -74,6 +80,18 @@ export function parseSettings(raw: string | null): Settings {
         period: periodFrom(stored.clock?.period),
         size: bounded(stored.clock?.size, 35, 150, defaults.clock.size),
         shadow: shadowModes.includes(stored.clock?.shadow) ? stored.clock.shadow : defaults.clock.shadow,
+        photosOff: {
+          enabled: stored.clock?.photosOff?.enabled === true,
+          layout: layout(stored.clock?.photosOff?.layout, defaults.clock.photosOff.layout),
+          size: bounded(stored.clock?.photosOff?.size, 35, 180, defaults.clock.photosOff.size),
+          x: bounded(stored.clock?.photosOff?.x, 0, 100, defaults.clock.photosOff.x),
+          y: bounded(stored.clock?.photosOff?.y, 0, 100, defaults.clock.photosOff.y),
+        },
+      },
+      dimmer: {
+        enabled: stored.dimmer?.enabled === true,
+        level: bounded(stored.dimmer?.level, 5, 100, defaults.dimmer.level),
+        period: periodFrom(stored.dimmer?.period ?? defaults.dimmer.period),
       },
       photos: {
         forceMotion: stored.photos?.forceMotion !== false,
@@ -90,6 +108,17 @@ export function parseSettings(raw: string | null): Settings {
   } catch {
     return defaults;
   }
+}
+
+export function clockAppearance(settings: Settings, showingPhotos: boolean): ClockAppearance {
+  const { x, y, size, photosOff } = settings.clock;
+  return !showingPhotos && photosOff.enabled
+    ? { layout: photosOff.layout, x: photosOff.x, y: photosOff.y, size: photosOff.size }
+    : { layout: settings.layout, x, y, size };
+}
+
+export function clockOpacity(settings: Settings, time: Date) {
+  return settings.dimmer.enabled && activeAt(settings.dimmer.period, time) ? settings.dimmer.level / 100 : 1;
 }
 
 export function clockParts(now: Date, format: Settings['format']) {

@@ -52,7 +52,8 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const [busy, setWorking] = useState(false);
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
-  const [open, setOpen] = useState({ clock: true, photos: true, alarms: true, weather: true, flights: true });
+  const [previewWithoutPhotos, setPreviewWithoutPhotos] = useState(false);
+  const [open, setOpen] = useState({ clock: true, photos: true, alarms: true, weather: true, flights: true, dimmer: true });
   const expanded = Object.values(open).some(Boolean);
   const toggle = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: !current[key] }));
   const show = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: true }));
@@ -71,6 +72,9 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
     setMessage('');
   };
   const clockUpdate = (patch: Partial<Settings['clock']>) => update({ clock: { ...settings.clock, ...patch } });
+  const photosOffUpdate = (patch: Partial<Settings['clock']['photosOff']>) =>
+    clockUpdate({ photosOff: { ...settings.clock.photosOff, ...patch } });
+  const dimmerUpdate = (patch: Partial<Settings['dimmer']>) => update({ dimmer: { ...settings.dimmer, ...patch } });
   const photoUpdate = (patch: Partial<Settings['photos']>) => update({ photos: { ...settings.photos, ...patch } });
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -145,13 +149,17 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   return (
     <div className="grid">
       <section className="preview" aria-labelledby="preview-title">
-        <header className="panel-heading"><h2 id="preview-title">Live preview</h2></header>
-        <div className="preview-frame"><ClockView settings={settings} photos={photos} /></div>
+        <header className="panel-heading"><h2 id="preview-title">Live preview</h2>
+          {settings.clock.photosOff.enabled && photos.length > 0 && <button type="button" className="secondary-button"
+            aria-pressed={previewWithoutPhotos} onClick={() => setPreviewWithoutPhotos(current => !current)}>Hide preview photos</button>}
+        </header>
+        <div className="preview-frame"><ClockView settings={settings} photos={photos}
+          previewWithoutPhotos={settings.clock.photosOff.enabled && previewWithoutPhotos} /></div>
         <div className="preview-footer"><span>Uses this device’s local time</span><span>{themes[settings.theme].label}</span></div>
       </section>
       <form className="settings" onSubmit={save}>
         <header className="panel-heading"><h2>Display setup</h2><div className="setup-actions">
-          <button type="button" className="reset" disabled={busy} onClick={() => setOpen({ clock: !expanded, photos: !expanded, alarms: !expanded, weather: !expanded, flights: !expanded })}>{expanded ? 'Collapse all' : 'Expand all'}</button>
+          <button type="button" className="reset" disabled={busy} onClick={() => setOpen({ clock: !expanded, photos: !expanded, alarms: !expanded, weather: !expanded, flights: !expanded, dimmer: !expanded })}>{expanded ? 'Collapse all' : 'Expand all'}</button>
           <button type="button" className="reset" disabled={busy} onClick={() => update(defaults)}>Reset</button>
         </div></header>
         <fieldset className="fields" disabled={busy}>
@@ -178,6 +186,21 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
             <Range label="Clock size" value={settings.clock.size} min={35} max={150} unit="%" onChange={size => clockUpdate({ size })} />
             <Range label="Horizontal position" value={settings.clock.x} min={0} max={100} unit="%" onChange={x => clockUpdate({ x })} />
             <Range label="Vertical position" value={settings.clock.y} min={0} max={100} unit="%" onChange={y => clockUpdate({ y })} />
+            {!local && <fieldset className="photo-free-controls">
+              <legend>Clock without photos</legend>
+              <label className="feature-toggle"><input type="checkbox" checked={settings.clock.photosOff.enabled}
+                onChange={e => photosOffUpdate({ enabled: e.target.checked })} /> Use a separate layout</label>
+              {settings.clock.photosOff.enabled && <>
+                <label className="name-field">Photo-free layout
+                  <select value={settings.clock.photosOff.layout} onChange={e => photosOffUpdate({ layout: e.target.value as Settings['layout'] })}>
+                    {Object.entries(layouts).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                  </select>
+                </label>
+                <Range label="Photo-free clock size" value={settings.clock.photosOff.size} min={35} max={180} unit="%" onChange={size => photosOffUpdate({ size })} />
+                <Range label="Photo-free horizontal position" value={settings.clock.photosOff.x} min={0} max={100} unit="%" onChange={x => photosOffUpdate({ x })} />
+                <Range label="Photo-free vertical position" value={settings.clock.photosOff.y} min={0} max={100} unit="%" onChange={y => photosOffUpdate({ y })} />
+              </>}
+            </fieldset>}
             <label className="name-field">Text shadow<select value={settings.clock.shadow} onChange={e => clockUpdate({ shadow: e.target.value as Settings['clock']['shadow'] })}>
               {shadowModes.map(value => <option key={value}>{value}</option>)}
             </select></label>
@@ -189,6 +212,12 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
               <label><input type="checkbox" checked={settings.date} onChange={e => update({ date: e.target.checked })} /> Show date</label>
               <label><input type="checkbox" checked={settings.seconds} onChange={e => update({ seconds: e.target.checked })} /> Show seconds</label>
             </div>
+          </Feature>
+          <Feature title="Timed dimmer" enabled={settings.dimmer.enabled} open={open.dimmer} onOpen={() => toggle('dimmer')}
+            onToggle={enabled => { dimmerUpdate({ enabled }); if (enabled) show('dimmer'); }}
+            timing={<PeriodControl title="Timed dimmer" value={settings.dimmer.period} change={period => dimmerUpdate({ period })} />}>
+            <Range label="Clock intensity" value={settings.dimmer.level} min={5} max={100} unit="%" onChange={level => dimmerUpdate({ level })} />
+            <small>Applies to the clock during the active period. Alarm alerts stay bright.</small>
           </Feature>
           {!local && <Feature title="Photo carousel" enabled={settings.photos.enabled} open={open.photos} onOpen={() => toggle('photos')}
             onToggle={enabled => { photoUpdate({ enabled }); if (enabled) show('photos'); }}

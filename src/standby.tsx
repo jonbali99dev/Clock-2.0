@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { MouseEvent, PointerEvent } from 'react';
+import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { clockParts } from './clock';
 import { standbyCorner } from './display-cycle';
 
@@ -8,10 +8,10 @@ export function useClockGesture(toggle?: () => void) {
   const touch = useRef(0);
   return {
     onDoubleClick: toggle ? (event: MouseEvent) => {
-      if (Date.now() - touch.current > 600 && !(event.target as Element).closest('button')) toggle();
+      if (Date.now() - touch.current > 600 && !(event.target as Element).closest('button, a')) toggle();
     } : undefined,
     onPointerUp: toggle ? (event: PointerEvent) => {
-      if (event.pointerType !== 'touch' || !event.isPrimary || (event.target as Element).closest('button')) return;
+      if (event.pointerType !== 'touch' || !event.isPrimary || (event.target as Element).closest('button, a')) return;
       const time = Date.now();
       touch.current = time;
       const previous = lastTap.current;
@@ -20,6 +20,12 @@ export function useClockGesture(toggle?: () => void) {
         lastTap.current = undefined;
         toggle();
       } else lastTap.current = { time, x: event.clientX, y: event.clientY };
+    } : undefined,
+    onKeyDown: toggle ? (event: KeyboardEvent) => {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) {
+        event.preventDefault();
+        toggle();
+      }
     } : undefined,
   };
 }
@@ -32,8 +38,7 @@ export function StandbyClock({ started, now, format, leave }: {
   return (
     <div className="standby-screen">
       <div role="button" tabIndex={0} aria-label={`${hour}:${minute} ${period}. Double tap the clock to leave standby.`}
-        className={`standby-clock ${standbyCorner(started, +now)}`} {...gesture}
-        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); leave(); } }}>
+        className={`standby-clock ${standbyCorner(started, +now)}`} {...gesture}>
         {hour}:{minute}{period && <small>{period}</small>}
       </div>
     </div>

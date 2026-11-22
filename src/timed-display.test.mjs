@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { clockAppearance, clockOpacity, parseSettings } from './clock.ts';
+
+test('existing clocks keep their layout and brightness without separate settings', () => {
+  const settings = parseSettings('{"layout":"stack","clock":{"x":38,"size":113}}');
+  assert.deepEqual(clockAppearance(settings, false), { layout: 'stack', size: 113, x: 38, y: 50 });
+  assert.equal(clockOpacity(settings, new Date(2026, 10, 22, 23)), 1);
+});
+
+test('alternate layout applies only when photos are absent', () => {
+  const settings = parseSettings('{"layout":"stack","clock":{"photosOff":{"enabled":true,"layout":"minimal","x":90,"size":220}}}');
+  assert.deepEqual(clockAppearance(settings, false), { layout: 'minimal', size: 180, x: 90, y: 50 });
+  assert.equal(clockAppearance(settings, true).layout, 'stack');
+});
+
+test('night dimming respects overnight hours and scheduled days', () => {
+  const settings = parseSettings('{"dimmer":{"enabled":true,"level":24,"period":{"start":"22:00","end":"07:00","days":[0]}}}');
+  assert.equal(clockOpacity(settings, new Date(2026, 10, 22, 21)), 1);
+  assert.equal(clockOpacity(settings, new Date(2026, 10, 22, 23)), .24);
+  assert.equal(clockOpacity(settings, new Date(2026, 10, 23, 6)), .24);
+  assert.equal(clockOpacity(settings, new Date(2026, 10, 23, 7)), 1);
+  assert.equal(clockOpacity(settings, new Date(2026, 10, 23, 23)), 1);
+});
