@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseSettings } from './clock.ts';
-import { departureChange, transitOptions, transitProfileForAlarm } from './transit.ts';
+import { departureChange, transitOptions, transitProfileForAlarm, transitWidgetActive, widgetDepartures } from './transit.ts';
 import { readDepartures, sydneyTime } from '../server/transit.ts';
 
 const time = Date.parse('2026-11-22T06:00:00Z');
@@ -31,6 +31,7 @@ test('saved clocks default to transit off and preserve normalized transit settin
     routes: 't1, 333, T1', walk: 7, duration: 45 } })).transit;
   assert.equal(configured.profiles[0].routes, 'T1, 333');
   assert.equal(configured.profiles[0].walk, 7);
+  assert.deepEqual(configured.profiles[0].alarmIds, []);
 });
 
 test('normalizes TfNSW departure events and Sydney search time', () => {
@@ -66,4 +67,29 @@ test('selects the configured setup for the ringing alarm, with an all-alarm fall
   assert.equal(transitProfileForAlarm(transit, 'late').routes, 'T8');
   assert.equal(transitProfileForAlarm(transit, 'other').id, 'fallback');
   assert.equal(transitProfileForAlarm({...transit, enabled:false}, 'early'), undefined);
+});
+
+
+test('a transit setup can attach to several alarms and keeps the old single alarm link', () => {
+  const stop = {id:'10101331',name:'Airport',platform:false};
+  const {transit} = parseSettings(JSON.stringify({transit:{enabled:true,profiles:[
+    {id:'old',alarmId:'legacy',stop,routes:'T8'},
+    {id:'shared',alarmIds:['work','gym','work'],stop,routes:'333'},
+  ]}}));
+  assert.deepEqual(transit.profiles.map(profile => profile.alarmIds), [['legacy'], ['work','gym']]);
+  assert.equal(transitProfileForAlarm(transit,'work').id,'shared');
+  assert.equal(transitProfileForAlarm(transit,'gym').id,'shared');
+  assert.equal(transitProfileForAlarm(transit,'legacy').id,'old');
+});
+
+test('the standalone widget limits cards to two routes and follows the selected hours', () => {
+  const {transit} = parseSettings(JSON.stringify({transit:{widget:{enabled:true,scheduled:true,
+    stop:{id:'100',name:'Stop'},routes:'333, 304, 352',period:{start:'07:00',end:'09:00'}}}}));
+  assert.equal(transit.widget.routes, '333, 304');
+  assert.ok(transitWidgetActive(transit.widget,new Date(2026,10,22,8)));
+  assert.ok(!transitWidgetActive(transit.widget,new Date(2026,10,22,10)));
+  const rows = widgetDepartures([service('333',8),service('333',1),service('333',4),service('333',11),
+    service('304',2),service('352',3)], ['333','304','352'], '', time);
+  assert.deepEqual(rows.map(row => row.map(x=>x.route)), [['333','333','333'],['304']]);
+  assert.equal(rows[0][0].scheduled,time+60_000);
 });
