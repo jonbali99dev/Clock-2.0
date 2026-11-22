@@ -1,3 +1,5 @@
+import { alarmsFrom, weatherFrom } from './bedside.ts';
+import type { AlarmSettings, Weather } from './bedside.ts';
 import { bounded, effects, fits, periodFrom, shadowModes } from './features.ts';
 import type { Period } from './features.ts';
 
@@ -24,8 +26,10 @@ export type Settings = {
   background: string;
   date: boolean;
   seconds: boolean;
-  clock: { enabled: boolean; period: Period; size: number; shadow: typeof shadowModes[number] };
-  photos: { enabled: boolean; period: Period; interval: number; effect: typeof effects[number]; fit: typeof fits[number]; dim: number; order: string[] };
+  clock: { x: number; y: number; enabled: boolean; period: Period; size: number; shadow: typeof shadowModes[number] };
+  alarms: AlarmSettings;
+  weather: Weather;
+  photos: { forceMotion: boolean; enabled: boolean; period: Period; interval: number; effect: typeof effects[number]; fit: typeof fits[number]; dim: number; order: string[] };
 };
 
 export const defaults: Settings = {
@@ -36,8 +40,10 @@ export const defaults: Settings = {
   background: themes.ember.background,
   date: true,
   seconds: false,
-  clock: { enabled: true, period: periodFrom(undefined), size: 100, shadow: 'soft' },
-  photos: { enabled: false, period: periodFrom(undefined), interval: 15, effect: 'fade', fit: 'cover', dim: 25, order: [] },
+  alarms: alarmsFrom(undefined),
+  weather: weatherFrom(undefined),
+  clock: { x: 50, y: 50, enabled: true, period: periodFrom(undefined), size: 100, shadow: 'soft' },
+  photos: { forceMotion: true, enabled: false, period: periodFrom(undefined), interval: 15, effect: 'fade', fit: 'cover', dim: 25, order: [] },
 };
 
 export function parseSettings(raw: string | null): Settings {
@@ -54,13 +60,18 @@ export function parseSettings(raw: string | null): Settings {
       background: color(stored.background, themes[theme].background),
       date: typeof stored.date === 'boolean' ? stored.date : defaults.date,
       seconds: stored.seconds === true,
+      alarms: alarmsFrom(stored.alarms),
+      weather: weatherFrom(stored.weather),
       clock: {
+        x: bounded(stored.clock?.x, 0, 100, 50),
+        y: bounded(stored.clock?.y, 0, 100, 50),
         enabled: stored.clock?.enabled !== false,
         period: periodFrom(stored.clock?.period),
         size: bounded(stored.clock?.size, 35, 150, defaults.clock.size),
         shadow: shadowModes.includes(stored.clock?.shadow) ? stored.clock.shadow : defaults.clock.shadow,
       },
       photos: {
+        forceMotion: stored.photos?.forceMotion !== false,
         enabled: stored.photos?.enabled === true,
         period: periodFrom(stored.photos?.period),
         interval: bounded(stored.photos?.interval, 0, 300, defaults.photos.interval),

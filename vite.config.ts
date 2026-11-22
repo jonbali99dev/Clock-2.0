@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import { instanceHandler } from './api/instances.ts';
 import { clockHandler } from './api/clocks.ts';
 import { authHandler } from './api/auth.ts';
+import weatherHandler from './api/weather.ts';
 
 export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
@@ -18,6 +19,7 @@ export default defineConfig(({ mode }) => {
         server.middlewares.use('/api/instances', instanceHandler(config.databaseUrl, config));
         server.middlewares.use('/api/clocks', clockHandler(config));
         server.middlewares.use('/api/auth', authHandler(config));
+        server.middlewares.use('/api/weather', weatherHandler);
       },
     }],
   };

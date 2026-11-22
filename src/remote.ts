@@ -17,7 +17,6 @@ export async function remote<T>(path: string, method = 'GET', data?: unknown): P
 export const clocksPath = '/api/clocks';
 export const clockApi = (slug: string) => clocksPath + '?slug=' + encodeURIComponent(slug);
 export const clockPath = (slug: string) => '/display/' + encodeURIComponent(slug);
-export const editorPath = (slug: string) => '/control#' + encodeURIComponent(slug);
 
 export function orderedPhotos(photos: Photo[], order: string[]) {
   return [...photos].sort((a, b) => {

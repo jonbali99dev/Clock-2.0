@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { clockParts } from './clock';
 import type { Settings } from './clock';
@@ -7,9 +8,8 @@ import type { Photo } from './remote';
 
 const noPhotos: Photo[] = [];
 
-export function ClockView({ settings, photos = noPhotos }: { settings: Settings; photos?: Photo[] }) {
+export function ClockView({ settings, photos = noPhotos, overlay, weatherVisible = false }: { settings: Settings; photos?: Photo[]; overlay?: ReactNode; weatherVisible?: boolean }) {
   const [slide, setSlide] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 250);
@@ -24,13 +24,13 @@ export function ClockView({ settings, photos = noPhotos }: { settings: Settings;
   const ordered = useMemo(() => orderedPhotos(photos, settings.photos.order), [photos, settings.photos.order]);
   const current = ordered[slide % (ordered.length || 1)];
   useEffect(() => {
-    if (!showPhotos || photos.length < 2 || paused || settings.photos.interval === 0) return;
+    if (!showPhotos || photos.length < 2 || settings.photos.interval === 0) return;
     const timer = window.setTimeout(() => setSlide(slide + 1), settings.photos.interval * 1000);
     return () => window.clearTimeout(timer);
-  }, [showPhotos, photos.length, paused, settings.photos.interval, slide]);
+  }, [showPhotos, photos.length, settings.photos.interval, slide]);
 
   return (
-    <div className="clock" style={{ color: settings.foreground, background: settings.background }}>
+    <div className={`clock${settings.photos.forceMotion ? ' force-motion' : ''}`} style={{ color: settings.foreground, background: settings.background }}>
       {settings.photos.enabled && ordered.length > 0 && (
         <div className="photo-stage" hidden={!showPhotos}>
           {ordered.map(photo => {
@@ -41,7 +41,11 @@ export function ClockView({ settings, photos = noPhotos }: { settings: Settings;
           <div className="photo-dim" style={{ opacity: settings.photos.dim / 100 }} />
         </div>
       )}
-      {showClock && <div className="clock-scale" style={{ fontSize: settings.clock.size + '%' }}>
+      <div className={`clock-layout${weatherVisible ? ' with-weather weather-' + settings.weather.side : ''}`}>
+        <div className="clock-area">
+      {showClock && <div className="clock-scale positioned-clock" style={{ fontSize: settings.clock.size + '%',
+        left: settings.clock.x + '%', top: settings.clock.y + '%',
+        transform: `translate(-${settings.clock.x}%, -${settings.clock.y}%)` }}>
       <div className={`clock-face shadow-${settings.clock.shadow}`} style={settings.theme === 'oled' ? { transform: `translate(${offset * 3}px, ${offset * 2}px)` } : undefined}>
         <div className={`time time--${settings.layout}`} role="img" aria-label={`${hour}:${minute}${settings.seconds ? ':' + second : ''} ${period}`.trim()}>
           <span aria-hidden="true">{hour}</span>
@@ -56,13 +60,9 @@ export function ClockView({ settings, photos = noPhotos }: { settings: Settings;
         </div>
         {settings.date && <div className="date">{date}</div>}
       </div></div>}
-      {showPhotos && photos.length > 1 && (
-        <div className="carousel-controls" aria-label="Photo controls">
-          <button type="button" aria-label="Previous photo" onClick={() => setSlide(current => (current % photos.length - 1 + photos.length) % photos.length)}>‹</button>
-          {settings.photos.interval > 0 && <button type="button" onClick={() => setPaused(value => !value)}>{paused ? 'Play' : 'Pause'}</button>}
-          <button type="button" aria-label="Next photo" onClick={() => setSlide(current => current + 1)}>›</button>
         </div>
-      )}
+        {overlay}
+      </div>
     </div>
   );
 }

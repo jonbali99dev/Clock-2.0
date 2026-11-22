@@ -13,20 +13,30 @@ Use Node.js 24 or later. Run `npm ci`, then `npm run dev`.
 - Sign in at `/control` to create and edit up to ten saved clocks. Each clock
   has a unique `/display/<slug>` URL generated from its original name. Renaming
   the clock keeps its URL. Sign in with the same account on a display device,
-  then use **Edit this clock** to make changes directly from that device.
+  and use the controller from a separate browser to edit it.
 - To move a clock saved under the previous browser-session system, sign in
   from the original browser and choose it under **From this browser**.
   Moving it generates a new account-only link. The previous link stops
   retrieving its saved configuration.
 - Enable the clock or photo carousel to see each feature’s daily active
   period and other settings. The periods use the display device’s local
-  time. Matching start and end times mean all day. The standalone
+  time. Use **Edit timing** to choose times and weekdays. Matching start
+  and end times mean all day on those days. The standalone
   `/control?local=1` and `/display` routes still support a local clock.
-- Enable photos on a saved clock and upload up to 12 JPEG, PNG or WebP
-  images. Uploaded, resized images live in a private Neon Object Storage
+- Enable photos on a saved clock and select up to 12 JPEG, PNG or WebP
+  images in one batch. The carousel rotates automatically on the display.
+  Uploaded, resized images live in a private Neon Object Storage
   bucket. The account’s display reloads settings on open or refresh.
   Rotating already loaded photos and applying daily periods happen in
   the browser.
+- Open a display and tap **Fullscreen**. For alarms, tap **Fullscreen & enable
+  alarm sound**. If the browser offers no fullscreen API, try opening the page
+  from your Home Screen. Leave the display visible and awake. Browser alarms
+  depend on an open page, permitted audio, and OS wake-lock support.
+- Add multiple alarms with repeat days or specific dates and a per-alarm snooze.
+  Set a weather city and choose an active period, an alarm trigger, or both.
+  The forecast shows the local high, low, conditions and peak UV from
+  [Open-Meteo](https://open-meteo.com/).
 
 For local account features, copy `.env.example` to `.env.local`, apply the
 SQL migrations in order to an isolated Neon branch, and configure Neon Auth
