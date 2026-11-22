@@ -385,3 +385,54 @@ button:disabled { opacity: .55; cursor: default; }
 .gesture-guide dl { margin: 10px 0 2px; }
 .gesture-guide dt { font-weight: 600; }
 .gesture-guide dd { margin: 0 0 6px; color: var(--muted); }
+
+.developer-preview { padding: 12px 19px; border-top: 1px solid var(--line); }
+.developer-preview input[role="switch"] {
+  appearance: none;
+  display: inline-grid;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border: 1px solid #827268;
+  border-radius: 999px;
+  background: #191613;
+}
+.developer-preview input[role="switch"]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.developer-preview input[role="switch"]:checked { background: var(--accent); border-color: var(--accent); }
+.developer-preview input[role="switch"]:checked::before { justify-self: end; background: #211711; }
+.developer-preview-options { display: grid; justify-items: start; gap: 9px; margin-top: 9px; }
+.developer-preview-options small { color: var(--muted); }
+
+.preview-weather { container: clock-preview / inline-size; height: 430px; }
+.preview-transit { min-height: 310px; }
+.preview-weather.preview-transit { height: 500px; }
+.preview-weather .clock-layout.with-weather {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 56%);
+  font-size: clamp(44px, 11cqw, 75px);
+}
+.preview-weather .clock-layout.with-weather > .clock-area { grid-area: 1 / 1; }
+.preview-weather .clock-layout.with-weather > .weather-display {
+  grid-area: 2 / 1;
+  align-content: safe center;
+  margin: 0 12px 12px;
+  gap: 7px;
+  font-size: clamp(15px, 4cqw, 21px);
+}
+@container clock-preview (min-width: 560px) {
+  .preview-weather .clock-layout.with-weather {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 49%);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .preview-weather .clock-layout.with-weather.weather-left { grid-template-columns: minmax(250px, 49%) minmax(0, 1fr); }
+  .preview-weather .clock-layout.with-weather.weather-left > .clock-area { grid-column: 2; }
+  .preview-weather .clock-layout.with-weather > .weather-display { grid-area: 1 / 2; margin: 15px; }
+  .preview-weather .clock-layout.with-weather.weather-left > .weather-display { grid-column: 1; }
+}

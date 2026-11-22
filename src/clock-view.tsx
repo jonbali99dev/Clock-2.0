@@ -11,11 +11,11 @@ const noPhotos: Photo[] = [];
 
 export function ClockView({
   settings, photos = noPhotos, overlay, weatherVisible = false, clockStatus, dateStatus, hidden = false,
-  onStandby, onWeather, photoToggle = 0, previewWithoutPhotos = false,
+  onStandby, onWeather, photoToggle = 0, previewWithoutPhotos = false, previewForceClock = false,
 }: {
   settings: Settings; photos?: Photo[]; overlay?: ReactNode; weatherVisible?: boolean;
   clockStatus?: ReactNode; dateStatus?: ReactNode; hidden?: boolean; onStandby?: () => void; onWeather?: () => void;
-  photoToggle?: number; previewWithoutPhotos?: boolean;
+  photoToggle?: number; previewWithoutPhotos?: boolean; previewForceClock?: boolean;
 }) {
   const [slide, setSlide] = useState(0);
   const [hiddenCycle, setHiddenCycle] = useState<number>();
@@ -33,7 +33,7 @@ export function ClockView({
   const cycle = settings.photos.interval > 0 ? Math.floor(slide / (photos.length || 1)) : 0;
   const photosHidden = hiddenCycle === cycle;
   const showPhotos = photosActive && !photosHidden && !previewWithoutPhotos;
-  const showClock = settings.clock.enabled && activeAt(settings.clock.period, now);
+  const showClock = previewForceClock || (settings.clock.enabled && activeAt(settings.clock.period, now));
   const appearance = clockAppearance(settings, showPhotos);
   const ordered = useMemo(() => orderedPhotos(photos, settings.photos.order), [photos, settings.photos.order]);
   const current = ordered[slide % (ordered.length || 1)];

@@ -20,6 +20,7 @@ Clock 2.0 is already built and running. The latest verified feature release is P
 - Save settings explicitly, then refresh or reopen the display. Settings load on refresh, with no settings polling or push. The display stays free of an edit link.
 - To claim a clock made before accounts were added, use **From this browser** while signed in on the original controller browser. Moving it gives it an account-only named URL and retires the previous link. For a browser-only clock, use `/control?local=1` and `/display`.
 - The editor has a live preview, enable switches, collapsible feature sections, and **Collapse all**. **Edit timing** opens a compact picker for start, end, and weekdays. Scheduling uses the display device's local time. Matching start and end times mean all day on the selected days. An overnight period uses the weekday on which it starts.
+- **Developer mode** at the bottom of the editor can force Weather and Transit in the live preview with the current configuration. The preview switches stay in the editor and do not change saved display settings.
 
 ### Display and gestures
 

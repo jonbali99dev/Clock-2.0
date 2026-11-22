@@ -1,6 +1,6 @@
 import { TransitControls } from './transit-controls';
 import { FlightControls } from './flight-controls';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { defaults, layouts, parseSettings, storageKey, themes } from './clock';
 import type { Settings } from './clock';
@@ -8,7 +8,8 @@ import { effects, fits, shadowModes, slugFor } from './features';
 import type { Instance } from './instances';
 import { clockApi, clockPath, clocksPath, orderedPhotos, remote } from './remote';
 import type { ClockDetail, Photo, SavedClock } from './remote';
-import { ClockView } from './clock-view';
+import { ClockPreview } from './clock-preview';
+import { routeCodes } from './transit';
 import { photoUpload } from './photo-upload';
 import { AlarmControls, PeriodControl, WeatherControls } from './schedule-controls';
 
@@ -54,11 +55,15 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
   const [previewWithoutPhotos, setPreviewWithoutPhotos] = useState(false);
+  const [developerPreview, setDeveloperPreview] = useState<{ weather: boolean; transit: boolean }>();
+  const previewHeading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState({ clock: true, photos: true, alarms: true, weather: true, flights: true, dimmer: true, transit: true });
   const expanded = Object.values(open).some(Boolean);
   const toggle = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: !current[key] }));
   const show = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: true }));
   const local = !item && !creating && !legacy;
+  const canPreviewWeather = settings.weather.lat !== null && settings.weather.lon !== null;
+  const canPreviewTransit = !local && !!settings.transit.stop && routeCodes(settings.transit.routes).length > 0;
   const pending = (value: boolean) => { setWorking(value); setBusy?.(value); };
 
   useEffect(() => {
@@ -150,12 +155,12 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   return (
     <div className="grid">
       <section className="preview" aria-labelledby="preview-title">
-        <header className="panel-heading"><h2 id="preview-title">Live preview</h2>
+        <header className="panel-heading"><h2 id="preview-title" ref={previewHeading} tabIndex={-1}>Live preview</h2>
           {settings.clock.photosOff.enabled && photos.length > 0 && <button type="button" className="secondary-button"
             aria-pressed={previewWithoutPhotos} onClick={() => setPreviewWithoutPhotos(current => !current)}>Hide preview photos</button>}
         </header>
-        <div className="preview-frame"><ClockView settings={settings} photos={photos}
-          previewWithoutPhotos={settings.clock.photosOff.enabled && previewWithoutPhotos} /></div>
+        <ClockPreview settings={settings} photos={photos} withoutPhotos={settings.clock.photosOff.enabled && previewWithoutPhotos}
+          weather={canPreviewWeather && !!developerPreview?.weather} transit={canPreviewTransit && !!developerPreview?.transit} />
         <div className="preview-footer"><span>Uses this device’s local time</span><span>{themes[settings.theme].label}</span></div>
       </section>
       <form className="settings" onSubmit={save}>
@@ -281,6 +286,32 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
           {item && <button type="button" className="reset" disabled={busy} onClick={() => void deleteClock()}>Delete clock</button>}
           <span role="status">{message || (local ? 'Changes save in this browser.' : item && dirty ? 'Unsaved changes' : '')}</span>
         </div>
+        <fieldset className="developer-preview">
+          <label className="feature-toggle">
+            <input type="checkbox" role="switch" checked={!!developerPreview}
+              onChange={event => setDeveloperPreview(event.target.checked ? { weather: false, transit: false } : undefined)} />
+            Developer mode
+          </label>
+          {developerPreview && <div className="developer-preview-options">
+            <small>Preview only. Uses your current settings and live data.</small>
+            <label className="feature-toggle">
+              <input type="checkbox" checked={canPreviewWeather && developerPreview.weather} disabled={!canPreviewWeather}
+                onChange={event => setDeveloperPreview({ ...developerPreview, weather: event.target.checked })} />
+              Force Weather
+            </label>
+            {!canPreviewWeather && <small>Choose a weather location first.</small>}
+            <label className="feature-toggle">
+              <input type="checkbox" checked={canPreviewTransit && developerPreview.transit} disabled={!canPreviewTransit}
+                onChange={event => setDeveloperPreview({ ...developerPreview, transit: event.target.checked })} />
+              Force Transit
+            </label>
+            {!canPreviewTransit && <small>{local ? 'Transit preview is available in the signed-in controller.' : 'Choose a transit stop and enter route codes first.'}</small>}
+            <button type="button" className="secondary-button" onClick={() => {
+              previewHeading.current?.focus({ preventScroll: true });
+              previewHeading.current?.scrollIntoView({ block: 'start' });
+            }}>Go to live preview</button>
+          </div>}
+        </fieldset>
       </form>
     </div>
   );
