@@ -1,3 +1,5 @@
+import { transitFrom } from './transit.ts';
+import type { TransitSettings } from './transit.ts';
 import { flightSettings } from './flights.ts';
 import type { FlightSettings } from './flights.ts';
 import { alarmsFrom, weatherFrom } from './bedside.ts';
@@ -35,6 +37,7 @@ export type Settings = {
   alarms: AlarmSettings;
   flights: FlightSettings;
   weather: Weather;
+  transit: TransitSettings;
   photos: { forceMotion: boolean; enabled: boolean; period: Period; interval: number; effect: typeof effects[number]; fit: typeof fits[number]; dim: number; order: string[] };
 };
 
@@ -49,6 +52,7 @@ export const defaults: Settings = {
   alarms: alarmsFrom(undefined),
   flights: flightSettings(undefined),
   weather: weatherFrom(undefined),
+  transit: transitFrom(undefined),
   clock: { x: 50, y: 50, enabled: true, period: periodFrom(undefined), size: 100, shadow: 'soft', photosOff: { enabled: false, layout: 'classic', size: 125, x: 50, y: 50 } },
   dimmer: { enabled: false, level: 30, period: { start: '22:00', end: '07:00' } },
   photos: { forceMotion: true, enabled: false, period: periodFrom(undefined), interval: 15, effect: 'fade', fit: 'cover', dim: 25, order: [] },
@@ -73,6 +77,7 @@ export function parseSettings(raw: string | null): Settings {
       alarms: alarmsFrom(stored.alarms),
       flights: flightSettings(stored.flights),
       weather: weatherFrom(stored.weather),
+      transit: transitFrom(stored.transit),
       clock: {
         x: bounded(stored.clock?.x, 0, 100, 50),
         y: bounded(stored.clock?.y, 0, 100, 50),

@@ -11,6 +11,8 @@ import type { ClockDetail } from './remote';
 import { useWakeLock } from './wake-lock';
 import { useAlarms, useAlarmSound } from './alarm-runtime';
 import { WeatherDisplay } from './weather-display';
+import { TransitDisplay } from './transit-display';
+import { routeCodes } from './transit';
 
 type FullscreenNode = HTMLElement & { webkitRequestFullscreen?: () => void; webkitRequestFullScreen?: () => void };
 type FullscreenDocument = Document & { webkitFullscreenElement?: Element };
@@ -23,6 +25,11 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const [message, setMessage] = useState('');
   const [now, setNow] = useState(() => new Date());
   const [weatherUntil, setWeatherUntil] = useState(0);
+  const transitKey = item ? 'room-clock.transit.' + item.id : '';
+  const [transitTrigger, setTransitTrigger] = useState<{ id: string; time: number } | null>(() => {
+    try { return transitKey ? JSON.parse(sessionStorage.getItem(transitKey) ?? 'null') : null; }
+    catch { return null; }
+  });
   const [photoToggle, setPhotoToggle] = useState(0);
   const [dimmerOverride, setDimmerOverride] = useState<boolean>();
   const [weatherOverride, setWeatherOverride] = useState<boolean>();
@@ -30,12 +37,18 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const standby = standbyStarted !== undefined;
   const wake = useWakeLock();
   const weather = settings.weather;
+  const transit = settings.transit;
   const forecastEnabled = weather.enabled && weather.lat !== null && weather.lon !== null;
   const weatherScheduled = weather.scheduled && activeAt(weather.period, now);
   const weatherFromAlarm = +now < weatherUntil;
   useEffect(() => { setWeatherOverride(undefined); }, [weatherScheduled, weatherUntil, weatherFromAlarm]);
 
   const alarm = useAlarms(settings.alarms, item?.id ?? window.location.hash ?? 'local', (event, id) => {
+    if (transitKey && event === 'ring' && transit.enabled && (!transit.alarmId || transit.alarmId === id)) {
+      const trigger = { id, time: Date.now() };
+      setTransitTrigger(trigger);
+      try { sessionStorage.setItem(transitKey, JSON.stringify(trigger)); } catch { /* The current tab can still show transit. */ }
+    }
     const { weather } = settings;
     if (weather.enabled && (!weather.alarmId || weather.alarmId === id) &&
         (weather.onAlarm === event || weather.onAlarm === 'both')) {
@@ -80,6 +93,9 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   }
 
   const showWeather = !standby && forecastEnabled && (weatherOverride ?? (weatherScheduled || weatherFromAlarm));
+  const showTransit = !!item && !standby && transit.enabled && transit.stop && routeCodes(transit.routes).length > 0 &&
+    transitTrigger && (!transit.alarmId || transit.alarmId === transitTrigger.id) &&
+    +now < transitTrigger.time + transit.duration * 60_000;
   const overlay = <WeatherDisplay settings={weather} now={now} visible={showWeather} shadow={settings.clock.shadow}
     onClose={() => setWeatherOverride(false)} />;
 
@@ -121,6 +137,7 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
       </video>
       <audio ref={sound.audio} preload="none" />
       <ClockView settings={settings} photos={item?.photos} overlay={overlay} weatherVisible={showWeather} clockStatus={clockStatus}
+        dateStatus={showTransit ? <TransitDisplay settings={transit} now={+now} /> : undefined}
         onWeather={forecastEnabled ? () => setWeatherOverride(true) : undefined} photoToggle={photoToggle}
         hidden={standby} onStandby={enterStandby} />
       {standbyStarted !== undefined && <StandbyClock started={standbyStarted} now={now} format={settings.format} leave={() => setStandbyStarted(undefined)} />}

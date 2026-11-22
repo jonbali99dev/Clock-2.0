@@ -10,11 +10,11 @@ import type { Photo } from './remote';
 const noPhotos: Photo[] = [];
 
 export function ClockView({
-  settings, photos = noPhotos, overlay, weatherVisible = false, clockStatus, hidden = false,
+  settings, photos = noPhotos, overlay, weatherVisible = false, clockStatus, dateStatus, hidden = false,
   onStandby, onWeather, photoToggle = 0, previewWithoutPhotos = false,
 }: {
   settings: Settings; photos?: Photo[]; overlay?: ReactNode; weatherVisible?: boolean;
-  clockStatus?: ReactNode; hidden?: boolean; onStandby?: () => void; onWeather?: () => void;
+  clockStatus?: ReactNode; dateStatus?: ReactNode; hidden?: boolean; onStandby?: () => void; onWeather?: () => void;
   photoToggle?: number; previewWithoutPhotos?: boolean;
 }) {
   const [slide, setSlide] = useState(0);
@@ -88,6 +88,7 @@ export function ClockView({
                 title={onStandby ? 'Triple tap to refresh' : undefined}
                 aria-description={onWeather ? 'Double tap or press Enter for weather. Triple tap to refresh.' : undefined}
                 onKeyDown={onWeather && keyboardAction(onWeather)}>{date}</div>}
+              {dateStatus}
               {clockStatus && <div className="clock-status">{clockStatus}</div>}
             </div>
           </div>}

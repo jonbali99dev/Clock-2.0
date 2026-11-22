@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parseSettings } from './clock.ts';
+import { departureChange, transitOptions } from './transit.ts';
+import { readDepartures, sydneyTime } from '../server/transit.ts';
+
+const time = Date.parse('2026-11-22T06:00:00Z');
+const service = (route, minutes, destination = 'City') => ({
+  route, mode: 'Bus', destination, scheduled: time + minutes * 60_000, estimated: null,
+});
+
+test('shows the next departure and a catchable backup in the same direction', () => {
+  const departures = [service('333', 12, 'Bondi'), service('333', 2), service('333', 3),
+    service('333', 15), service('380', 8)];
+  const rows = transitOptions(departures, ['333', '380'], '', 5, time);
+  assert.deepEqual(rows.map(row => [row.next.scheduled, row.backup?.scheduled]),
+    [[time + 120_000, time + 900_000], [time + 480_000, undefined]]);
+  assert.equal(transitOptions(departures, ['333'], 'bondi', 5, time)[0].next.destination, 'Bondi');
+});
+
+test('flags early and late estimates only beyond three minutes', () => {
+  const departure = service('333', 6);
+  assert.equal(departureChange(departure), null);
+  assert.deepEqual(departureChange({ ...departure, estimated: departure.scheduled - 181_000 }), { minutes: 4, early: true, severe: true });
+  assert.deepEqual(departureChange({ ...departure, estimated: departure.scheduled + 180_000 }), { minutes: 3, early: false, severe: false });
+});
+
+test('saved clocks default to transit off and preserve normalized transit settings', () => {
+  assert.equal(parseSettings('{}').transit.enabled, false);
+  const configured = parseSettings(JSON.stringify({ transit: { enabled: true, stop: { id: '10101331', name: 'Airport', platform: false },
+    routes: 't1, 333, T1', walk: 7, duration: 45 } })).transit;
+  assert.equal(configured.routes, 'T1, 333');
+  assert.equal(configured.walk, 7);
+});
+
+test('normalizes TfNSW departure events and Sydney search time', () => {
+  const stop = { departureTimePlanned: '2026-11-22T06:09:00Z', departureTimeEstimated: '2026-11-22T06:07:00Z',
+    transportation: { number: 'T1', product: { class: 1, name: 'Sydney Trains' }, destination: { name: 'City' } } };
+  assert.deepEqual(readDepartures([stop, { ...stop, isCancelled: true }, stop, {}]), [{
+    route: 'T1', mode: 'Train', destination: 'City', scheduled: time + 540_000, estimated: time + 420_000,
+  }]);
+  assert.deepEqual(sydneyTime(new Date('2026-11-21T13:30:00Z')), { itdDate: '20261122', itdTime: '0030' });
+});
