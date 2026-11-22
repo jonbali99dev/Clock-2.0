@@ -436,3 +436,11 @@ button:disabled { opacity: .55; cursor: default; }
   .preview-weather .clock-layout.with-weather > .weather-display { grid-area: 1 / 2; margin: 15px; }
   .preview-weather .clock-layout.with-weather.weather-left > .weather-display { grid-column: 1; }
 }
+
+.transit-setup, .transit-line-picker { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.transit-setup summary, .transit-line-picker summary { cursor: pointer; font-weight: 650; overflow-wrap: anywhere; }
+.transit-setup-fields, .transit-line-options { display: grid; gap: 10px; margin-top: 10px; }
+.transit-setup-fields > button, .transit-line-options > button { justify-self: start; }
+.transit-line-option { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; }
+.transit-line-option input { margin-top: 3px; }
+.transit-line-option small { display: block; color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }

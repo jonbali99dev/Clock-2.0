@@ -9,7 +9,7 @@ import type { Instance } from './instances';
 import { clockApi, clockPath, clocksPath, orderedPhotos, remote } from './remote';
 import type { ClockDetail, Photo, SavedClock } from './remote';
 import { ClockPreview } from './clock-preview';
-import { routeCodes } from './transit';
+import { transitConfigured, transitProfileFrom } from './transit';
 import { photoUpload } from './photo-upload';
 import { AlarmControls, PeriodControl, WeatherControls } from './schedule-controls';
 
@@ -55,7 +55,7 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const [message, setMessage] = useState('');
   const [dirty, setDirty] = useState(false);
   const [previewWithoutPhotos, setPreviewWithoutPhotos] = useState(false);
-  const [developerPreview, setDeveloperPreview] = useState<{ weather: boolean; transit: boolean }>();
+  const [developerPreview, setDeveloperPreview] = useState<{ weather: boolean; transit: boolean; profileId: string }>();
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState({ clock: true, photos: true, alarms: true, weather: true, flights: true, dimmer: true, transit: true });
   const expanded = Object.values(open).some(Boolean);
@@ -63,7 +63,8 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const show = (key: keyof typeof open) => setOpen(current => ({ ...current, [key]: true }));
   const local = !item && !creating && !legacy;
   const canPreviewWeather = settings.weather.lat !== null && settings.weather.lon !== null;
-  const canPreviewTransit = !local && !!settings.transit.stop && routeCodes(settings.transit.routes).length > 0;
+  const previewProfiles = local ? [] : settings.transit.profiles.filter(transitConfigured);
+  const previewTransit = previewProfiles.find(profile => profile.id === developerPreview?.profileId) ?? previewProfiles[0];
   const pending = (value: boolean) => { setWorking(value); setBusy?.(value); };
 
   useEffect(() => {
@@ -160,7 +161,7 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
             aria-pressed={previewWithoutPhotos} onClick={() => setPreviewWithoutPhotos(current => !current)}>Hide preview photos</button>}
         </header>
         <ClockPreview settings={settings} photos={photos} withoutPhotos={settings.clock.photosOff.enabled && previewWithoutPhotos}
-          weather={canPreviewWeather && !!developerPreview?.weather} transit={canPreviewTransit && !!developerPreview?.transit} />
+          weather={canPreviewWeather && !!developerPreview?.weather} transit={developerPreview?.transit ? previewTransit : undefined} />
         <div className="preview-footer"><span>Uses this device’s local time</span><span>{themes[settings.theme].label}</span></div>
       </section>
       <form className="settings" onSubmit={save}>
@@ -260,9 +261,14 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
             <AlarmControls settings={settings.alarms} change={alarms => update({ alarms })} />
           </Feature>
           {!local && <Feature title="Transit after alarm" enabled={settings.transit.enabled} open={open.transit} onOpen={() => toggle('transit')}
-            onToggle={enabled => { update({ transit: { ...settings.transit, enabled } }); if (enabled) show('transit'); }}>
-            <TransitControls settings={settings.transit} alarms={settings.alarms.items}
-              change={patch => update({ transit: { ...settings.transit, ...patch } })} />
+            onToggle={enabled => {
+              const profiles = enabled && !settings.transit.profiles.length
+                ? [transitProfileFrom(undefined, crypto.randomUUID())] : settings.transit.profiles;
+              update({ transit: { enabled, profiles } });
+              if (enabled) show('transit');
+            }}>
+            <TransitControls profiles={settings.transit.profiles} alarms={settings.alarms.items}
+              change={profiles => update({ transit: { ...settings.transit, profiles } })} />
           </Feature>}
           <Feature title="Weather" enabled={settings.weather.enabled} open={open.weather} onOpen={() => toggle('weather')}
             onToggle={enabled => { update({ weather: { ...settings.weather, enabled } }); if (enabled) show('weather'); }}
@@ -289,7 +295,7 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
         <fieldset className="developer-preview">
           <label className="feature-toggle">
             <input type="checkbox" role="switch" checked={!!developerPreview}
-              onChange={event => setDeveloperPreview(event.target.checked ? { weather: false, transit: false } : undefined)} />
+              onChange={event => setDeveloperPreview(event.target.checked ? { weather: false, transit: false, profileId: '' } : undefined)} />
             Developer mode
           </label>
           {developerPreview && <div className="developer-preview-options">
@@ -301,11 +307,18 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
             </label>
             {!canPreviewWeather && <small>Choose a weather location first.</small>}
             <label className="feature-toggle">
-              <input type="checkbox" checked={canPreviewTransit && developerPreview.transit} disabled={!canPreviewTransit}
+              <input type="checkbox" checked={!!previewTransit && developerPreview.transit} disabled={!previewTransit}
                 onChange={event => setDeveloperPreview({ ...developerPreview, transit: event.target.checked })} />
               Force Transit
             </label>
-            {!canPreviewTransit && <small>{local ? 'Transit preview is available in the signed-in controller.' : 'Choose a transit stop and enter route codes first.'}</small>}
+            {developerPreview.transit && previewProfiles.length > 1 && <label className="name-field">Transit setup to preview
+              <select value={previewTransit?.id} onChange={event => setDeveloperPreview({ ...developerPreview, profileId: event.target.value })}>
+                {previewProfiles.map(profile => <option key={profile.id} value={profile.id}>
+                  {profile.name || profile.stop?.name} · {profile.routes}
+                </option>)}
+              </select>
+            </label>}
+            {!previewTransit && <small>{local ? 'Transit preview is available in the signed-in controller.' : 'Choose a transit stop and enter route codes first.'}</small>}
             <button type="button" className="secondary-button" onClick={() => {
               previewHeading.current?.focus({ preventScroll: true });
               previewHeading.current?.scrollIntoView({ block: 'start' });

@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import { accountId, configuration, HttpError, json, sendError } from '../server/account.ts';
 import type { Config, Request } from '../server/account.ts';
-import { readDepartures, sydneyTime } from '../server/transit.ts';
+import { readDepartures, readTransitLines, sydneyTime } from '../server/transit.ts';
 import { routeCodes, validStopId } from '../src/transit.ts';
 
 export function transitHandler(config: Config, token?: string) {
@@ -41,15 +41,17 @@ export function transitHandler(config: Config, token?: string) {
       }
 
       const stop = query.get('stop');
+      const listLines = query.get('lines') === '1';
       const routes = routeCodes((query.get('routes') ?? '').slice(0, 80));
-      if (!validStopId(stop) || !routes.length) throw new HttpError(400, 'Choose a stop and enter route codes.');
+      if (!validStopId(stop) || (!listLines && !routes.length)) throw new HttpError(400, 'Choose a stop and enter route codes.');
       const data = await provider('departure_mon', {
         mode: 'direct', type_dm: 'stop', name_dm: stop, depArrMacro: 'dep',
         ...sydneyTime(new Date()), TfNSWDM: 'true', limit: '60',
         ...(query.get('platform') === '1' ? { nameKey_dm: '$USEPOINT$' } : {}),
       });
       const events = Array.isArray(data.stopEvents) ? data.stopEvents : [];
-      return json(res, 200, readDepartures(events).filter(service => routes.includes(service.route)));
+      const departures = readDepartures(events);
+      return json(res, 200, listLines ? readTransitLines(departures) : departures.filter(service => routes.includes(service.route)));
     } catch (error) { sendError(res, error); }
   };
 }
