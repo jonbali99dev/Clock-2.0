@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ClockView } from './clock-view';
 import { TransitDisplay } from './transit-display';
 import { WeatherDisplay } from './weather-display';
@@ -9,9 +10,9 @@ import type { TransitProfile, TransitWidgetSettings } from './transit';
 
 export type PreviewOrientation = 'landscape' | 'portrait';
 
-export function ClockPreview({ settings, photos, withoutPhotos, weather, transit, widget, forceWidget, orientation }: {
+export function ClockPreview({ settings, photos, withoutPhotos, weather, transit, widget, forceWidget, orientation, alarmPreview }: {
   settings: Settings; photos: Photo[]; withoutPhotos: boolean; weather: boolean; transit?: TransitProfile;
-  widget?: TransitWidgetSettings; forceWidget: boolean; orientation: PreviewOrientation;
+  widget?: TransitWidgetSettings; forceWidget: boolean; orientation: PreviewOrientation; alarmPreview?: ReactNode;
 }) {
   const [now, setNow] = useState(() => new Date());
   const [scale, setScale] = useState(1);
@@ -49,12 +50,13 @@ export function ClockPreview({ settings, photos, withoutPhotos, weather, transit
   return <div ref={frame} className={`preview-frame preview-${orientation}`}>
     <div className="preview-stage" style={{ width, height, transform: `scale(${scale})` }}>
       <ClockView settings={settings} photos={photos} previewWithoutPhotos={withoutPhotos}
-        previewForceClock={showTransit || (showWidget && forceWidget)} weatherVisible={weather}
+        previewUndimmed={!!alarmPreview} previewForceClock={showTransit || (showWidget && forceWidget)} weatherVisible={weather}
         overlay={weather ? <WeatherDisplay settings={settings.weather} now={now} visible shadow={settings.clock.shadow} /> : undefined}
         dateStatus={transit ? <TransitDisplay format={settings.format} settings={transit} now={+now}
           key={JSON.stringify([transit.id, transit.stop?.id, transit.stop?.platform, transit.routes])} /> : undefined}
         widgetStatus={showWidget && widget ? <TransitDisplay format={settings.format} variant="widget" settings={widget} now={+now}
           key={JSON.stringify([widget.stop?.id, widget.stop?.platform, widget.routes])} /> : undefined} />
+      {alarmPreview}
     </div>
   </div>;
 }

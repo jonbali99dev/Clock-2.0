@@ -136,3 +136,13 @@ export function clockParts(now: Date, format: Settings['format']) {
     format === '24' ? '' : hour < 12 ? 'AM' : 'PM',
   ];
 }
+
+export function alarmBrightnessUntil(dimmer: Settings['dimmer'], start: Date) {
+  const limit = +start + 30 * 60_000;
+  if (dimmer.enabled && activeAt(dimmer.period, start)) {
+    for (let minute = (Math.floor(+start / 60_000) + 1) * 60_000; minute < limit; minute += 60_000) {
+      if (!activeAt(dimmer.period, new Date(minute))) return minute;
+    }
+  }
+  return limit;
+}

@@ -55,10 +55,18 @@ function TransitSetup({ settings, alarms, assignedAlarms, change }: {
     <label className="name-field">Walk to stop (minutes)
       <input type="number" min={0} max={60} value={settings.walk} onChange={event => change({ walk: Number(event.target.value) })} />
     </label>
+    <PrepTime value={settings.prep} change={prep => change({ prep })} />
     <label className="name-field">Show after alarm (minutes)
       <input type="number" min={5} max={120} value={settings.duration} onChange={event => change({ duration: Number(event.target.value) })} />
     </label>
   </>;
+}
+
+export function PrepTime({ value, change }: { value: number; change: (value: number) => void }) {
+  return <label className="name-field">Prep time (minutes)
+    <input type="number" min={0} max={120} value={value} onChange={event => change(Number(event.target.value))} />
+    <small>Hide departures that leave before you’re ready. Use 0 to show the soonest.</small>
+  </label>;
 }
 
 export function TransitSourceControls({ settings, change, limit = maxTransitRoutes }: {

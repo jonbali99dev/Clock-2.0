@@ -1,9 +1,10 @@
+import { AlarmOverlay } from './alarm-overlay';
 import { StandbyClock } from './standby';
 import { upcomingAlarm } from './bedside';
 import { FlightDisplay } from './flight-display';
 import { useEffect, useRef, useState } from 'react';
 import { activeAt } from './features';
-import { clockOpacity, defaults } from './clock';
+import { alarmBrightnessUntil, clockOpacity, defaults } from './clock';
 import { useDisplayGestures } from './display-gestures';
 import type { Settings } from './clock';
 import { ClockView } from './clock-view';
@@ -29,6 +30,15 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const [message, setMessage] = useState('');
   const [now, setNow] = useState(() => new Date());
   const [weatherUntil, setWeatherUntil] = useState(0);
+  const alarmScope = item?.id ?? window.location.hash;
+  const brightnessKey = 'room-clock.alarm-brightness.' + alarmScope;
+  const [brightUntil, setBrightUntil] = useState(() => {
+    try { return Number(sessionStorage.getItem(brightnessKey)) || 0; } catch { return 0; }
+  });
+  function setAlarmBrightness(until: number) {
+    setBrightUntil(until);
+    try { sessionStorage.setItem(brightnessKey, String(until)); } catch { /* Brightness still updates in this tab. */ }
+  }
   const transitKey = item ? 'room-clock.transit.' + item.id : '';
   const [transitTrigger, setTransitTrigger] = useState<{ id: string; time: number } | null>(() => {
     try { return transitKey ? JSON.parse(sessionStorage.getItem(transitKey) ?? 'null') : null; }
@@ -47,7 +57,8 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const weatherFromAlarm = +now < weatherUntil;
   useEffect(() => { setWeatherOverride(undefined); }, [weatherScheduled, weatherUntil, weatherFromAlarm]);
 
-  const alarm = useAlarms(settings.alarms, item?.id ?? window.location.hash ?? 'local', (event, id) => {
+  const alarm = useAlarms(settings.alarms, alarmScope, (event, id, started) => {
+    if (event === 'ring') setAlarmBrightness(alarmBrightnessUntil(settings.dimmer, new Date(started)));
     if (transitKey && event === 'ring' && transitProfileForAlarm(transit, id)) {
       const trigger = { id, time: Date.now() };
       setTransitTrigger(trigger);
@@ -65,10 +76,6 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
   const timeLabel = (value: number) => new Date(value).toLocaleTimeString([], {
     hour: 'numeric', minute: '2-digit', hour12: settings.format === '12',
   });
-  const canRetry = sound.state === 'blocked' || sound.state === 'error';
-  const audioMessage = sound.state === 'blocked' ? 'Chrome blocked automatic sound. Tap Play alarm to hear it.'
-    : 'The alarm sound could not play. Check Chrome’s sound setting and the device audio output.';
-
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     const trackFullscreen = () => setFullscreen(!!fullscreenElement());
@@ -106,7 +113,8 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
 
   const scheduledDim = settings.dimmer.enabled && activeAt(settings.dimmer.period, now);
   useEffect(() => { setDimmerOverride(undefined); }, [scheduledDim]);
-  const fullIntensity = dimmerOverride === undefined
+  const alarmBright = +now < brightUntil;
+  const fullIntensity = alarmBright ? 1 : dimmerOverride === undefined
     ? clockOpacity(settings, now) : dimmerOverride ? settings.dimmer.level / 100 : 1;
   const enterStandby = () => {
     const time = Date.now();
@@ -127,7 +135,10 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
     else if (target === 'forecast') setWeatherOverride(false);
   }, target => {
     if (target === 'date') window.location.reload();
-    else if (target === 'clock' || target === 'standby') setDimmerOverride(current => !(current ?? scheduledDim));
+    else if (target === 'clock' || target === 'standby') {
+      if (alarmBright) setAlarmBrightness(0);
+      setDimmerOverride(current => alarmBright || !(current ?? scheduledDim));
+    }
     else setPhotoToggle(current => current + 1);
   }, target => {
     // Fullscreen needs the pointer-up activation, before waiting for a possible third tap.
@@ -167,19 +178,8 @@ export function DisplayStage({ item, notice, legacySettings }: { item?: ClockDet
       {!standby && !notice && message && <p className="display-notice" role="status">{message}
         <button type="button" onClick={() => setMessage('')} aria-label="Hide fullscreen instructions">×</button>
       </p>}
-      {alarm.ring && <section className="alarm-overlay" role="alertdialog" aria-label="Alarm ringing" aria-modal="true" key={alarm.ring.key}>
-        <div className="alarm-card">
-          <span>{alarm.count > 1 ? `Alarm · ${alarm.count} ringing` : 'Alarm'}</span>
-          <strong className="ringing-time">{alarm.ring.alarm.time}</strong>
-          <h2>{alarm.ring.alarm.name || 'Alarm'}</h2>
-          {canRetry && <p role="status">{audioMessage}</p>}
-          <div className="alarm-actions">
-            {canRetry && <button type="button" className="secondary-button" onClick={sound.retry}>Play alarm</button>}
-            {alarm.ring.alarm.snooze > 0 && <button type="button" className="secondary-button" onClick={() => alarm.resolve(true)}>Snooze · {alarm.ring.alarm.snooze} min</button>}
-            <button type="button" className="button" autoFocus onClick={() => alarm.resolve(false)}>Stop alarm</button>
-          </div>
-        </div>
-      </section>}
+      {alarm.ring && <AlarmOverlay key={alarm.ring.key} alarm={alarm.ring.alarm} count={alarm.count}
+        sound={sound} stop={() => alarm.resolve(false)} snooze={() => alarm.resolve(true)} />}
       <div className="display-dimmer" aria-hidden="true" style={{ opacity: 1 - fullIntensity }} />
     </main>
   );

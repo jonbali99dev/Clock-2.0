@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clockAppearance, clockOpacity, parseSettings } from './clock.ts';
+import { alarmBrightnessUntil, clockAppearance, clockOpacity, parseSettings } from './clock.ts';
 
 test('existing clocks keep their layout and brightness without separate settings', () => {
   const settings = parseSettings('{"layout":"stack","clock":{"x":38,"size":113}}');
@@ -21,4 +21,11 @@ test('night dimming respects overnight hours and scheduled days', () => {
   assert.equal(clockOpacity(settings, new Date(2026, 10, 23, 6)), .24);
   assert.equal(clockOpacity(settings, new Date(2026, 10, 23, 7)), 1);
   assert.equal(clockOpacity(settings, new Date(2026, 10, 23, 23)), 1);
+});
+
+test('alarm brightness lasts at most 30 minutes and stops at the dimmer cutoff', () => {
+  const dimmer = parseSettings('{"dimmer":{"enabled":true,"level":25,"period":{"start":"22:00","end":"07:00","days":[0]}}}').dimmer;
+  assert.equal(alarmBrightnessUntil(dimmer, new Date(2026,10,23,6,50)), +new Date(2026,10,23,7));
+  assert.equal(alarmBrightnessUntil(dimmer, new Date(2026,10,23,6,10)), +new Date(2026,10,23,6,40));
+  assert.equal(alarmBrightnessUntil(dimmer, new Date(2026,10,23,7)), +new Date(2026,10,23,7,30));
 });

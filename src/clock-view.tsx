@@ -1,7 +1,7 @@
 import { carouselVisible } from './display-cycle';
 import type { CarouselOverride } from './display-cycle';
 import { keyboardAction } from './display-gestures';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { clockAppearance, clockOpacity, clockParts } from './clock';
 import type { Settings } from './clock';
@@ -13,11 +13,11 @@ const noPhotos: Photo[] = [];
 
 export function ClockView({
   settings, photos = noPhotos, overlay, weatherVisible = false, clockStatus, dateStatus, widgetStatus, hidden = false,
-  onStandby, onWeather, photoToggle = 0, previewWithoutPhotos = false, previewForceClock = false,
+  onStandby, onWeather, photoToggle = 0, previewWithoutPhotos = false, previewForceClock = false, previewUndimmed = false,
 }: {
   settings: Settings; photos?: Photo[]; overlay?: ReactNode; weatherVisible?: boolean;
   clockStatus?: ReactNode; dateStatus?: ReactNode; widgetStatus?: ReactNode; hidden?: boolean; onStandby?: () => void; onWeather?: () => void;
-  photoToggle?: number; previewWithoutPhotos?: boolean; previewForceClock?: boolean;
+  photoToggle?: number; previewWithoutPhotos?: boolean; previewForceClock?: boolean; previewUndimmed?: boolean;
 }) {
   const [slide, setSlide] = useState(0);
   const [photoOverride, setPhotoOverride] = useState<CarouselOverride>();
@@ -58,7 +58,7 @@ export function ClockView({
   }, [photoToggle, photosAvailable, photosScheduled, cycle]);
 
   return (
-    <div hidden={hidden} className={`clock${settings.photos.forceMotion ? ' force-motion' : ''}`} style={{ color: settings.foreground, background: settings.background }}>
+    <div hidden={hidden} className={`clock${settings.photos.forceMotion ? ' force-motion' : ''}`} style={{ color: settings.foreground, background: settings.background, '--clock-background': settings.background } as CSSProperties}>
       {settings.photos.enabled && ordered.length > 0 && (
         <div className="photo-stage" hidden={!showPhotos}>
           {ordered.map(photo => {
@@ -103,7 +103,7 @@ export function ClockView({
         </div>
         {overlay}
       </div>
-      {!onStandby && <div className="display-dimmer" style={{ opacity: 1 - clockOpacity(settings, now) }} aria-hidden="true" />}
+      {!onStandby && !previewUndimmed && <div className="display-dimmer" style={{ opacity: 1 - clockOpacity(settings, now) }} aria-hidden="true" />}
     </div>
   );
 }

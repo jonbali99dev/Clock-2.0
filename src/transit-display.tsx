@@ -17,19 +17,23 @@ function DepartureCard({ departure, now, format, walk }: {
     hour: format === '24' ? '2-digit' : 'numeric', minute: '2-digit', hourCycle: format === '24' ? 'h23' : 'h12',
   });
   return <div className="transit-card" role="group" aria-label={`${departure.mode} ${departure.route}`}>
-    <strong className="transit-card-countdown">{remaining}<small>min</small></strong>
     <div className="transit-card-details">
       <div className="transit-card-route">
         <strong>{departure.route}</strong>
-        {walk !== null && <span aria-label={`${walk} minute walk`}>({walk} min)</span>}
-      </div>
-      <div className="transit-card-departure">
-        <time dateTime={time.toISOString()}>{departureLabel}</time>
-        {change && <span className="transit-card-change">
-          {change.minutes}m {change.early ? 'early' : 'late'}{change.severe ? '!' : ''}
+        {walk !== null && <span className="transit-card-walk" aria-label={`${walk} minute walk`}>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="9" cy="2.4" r="1" />
+            <path d="m6 6 2.5-1.5 2 2.5 2 .5M8.5 4.5 7.6 9 11 11l1 3M7.6 9 6 11l-3 3" />
+          </svg>{walk}m
         </span>}
       </div>
+      {change && <span className="transit-card-change">
+        {change.minutes}m {change.early ? 'early' : 'late'}{change.severe ? '!' : ''}
+      </span>}
+      <time className="transit-card-departure" dateTime={time.toISOString()}>{departureLabel}</time>
     </div>
+    <strong className="transit-card-countdown">{remaining}<small>min</small></strong>
   </div>;
 }
 
@@ -72,13 +76,12 @@ export function TransitDisplay(props: TransitDisplayProps) {
     };
   }, [params]);
 
-  const rows = nextTransitDepartures(departures ?? [], routes, settings.destination, now);
-  if (props.variant !== 'widget') rows.sort((a, b) => departureTime(a) - departureTime(b));
+  const rows = nextTransitDepartures(departures ?? [], routes, settings.destination, now, settings.prep);
   const status = message || (departures === undefined ? 'Checking departures…' : 'No departures');
 
   return <section className="transit-cards" data-multiple={rows.length > 1}
     aria-label={props.variant === 'widget' ? 'Departure widget' : 'Upcoming bus and train departures'}>
-    {rows.length ? rows.map(departure => <DepartureCard key={departure.route} departure={departure}
+    {rows.length ? rows.map(departure => <DepartureCard key={JSON.stringify([departure.route, departure.mode, departure.destination, departure.scheduled])} departure={departure}
       now={now} format={format} walk={settings.walk} />) : <span className="transit-cards-status">{status}</span>}
   </section>;
 }
