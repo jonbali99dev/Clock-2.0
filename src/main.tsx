@@ -27,7 +27,7 @@ function DisplayGestureGuide() {
     <details className="gesture-guide">
       <summary>Display gesture cheat sheet</summary>
       <dl>
-        <dt>2 taps on the clock</dt><dd>Enter or leave OLED standby.</dd>
+        <dt>2 taps on the clock</dt><dd>Enter OLED standby. Double-tap anywhere on the standby screen to return.</dd>
         <dt>2 taps on the date or forecast</dt><dd>Open or close Weather when configured.</dd>
         <dt>3 taps on the date</dt><dd>Refresh the display and load saved settings.</dd>
         <dt>3 taps on the clock</dt><dd>Toggle display dimming.</dd>

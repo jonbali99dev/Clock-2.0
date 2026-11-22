@@ -13,12 +13,15 @@ export function tapCount(previous: Tap[], current: Tap) {
   return [...previous, current];
 }
 
-export function useDisplayGestures(onDouble: (target: TapTarget) => void, onTriple: (target: TapTarget) => void) {
+export function useDisplayGestures(
+  onDouble: (target: TapTarget) => void, onTriple: (target: TapTarget) => void,
+  onSecondTap?: (target: TapTarget) => void,
+) {
   const sequence = useRef<Tap[]>([]);
   const startAt = useRef<{ x: number; y: number }>(undefined);
   const timer = useRef(0);
-  const actions = useRef({ onDouble, onTriple });
-  useEffect(() => { actions.current = { onDouble, onTriple }; }, [onDouble, onTriple]);
+  const actions = useRef({ onDouble, onTriple, onSecondTap });
+  useEffect(() => { actions.current = { onDouble, onTriple, onSecondTap }; }, [onDouble, onTriple, onSecondTap]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   function finishDouble() {
@@ -46,6 +49,7 @@ export function useDisplayGestures(onDouble: (target: TapTarget) => void, onTrip
       const taps = tapCount(sequence.current, tap);
       if (taps.length === 1) finishDouble();
       sequence.current = taps;
+      if (taps.length === 2 && taps[0].target === target) actions.current.onSecondTap?.(target);
       if (taps.length === 3) {
         sequence.current = [];
         actions.current.onTriple(taps.every(item => item.target === target) ? target : 'display');
