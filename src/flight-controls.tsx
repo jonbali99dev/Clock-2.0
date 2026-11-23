@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import type { FlightSettings } from './flights';
+import type { FlightDetails, FlightSettings } from './flights';
 import type { Weather } from './bedside';
+
+const detailLabels: Record<keyof FlightDetails, string> = {
+  status: 'Pass status', aircraft: 'Aircraft type', altitude: 'Altitude', distance: 'Closest pass', route: 'Estimated route',
+};
 
 export function FlightControls({ settings, weather, change }: {
   settings: FlightSettings; weather: Weather; change: (patch: Partial<FlightSettings>) => void;
@@ -34,6 +38,14 @@ export function FlightControls({ settings, weather, change }: {
       <label className="name-field">Keep alert after pass (seconds)<input type="number" min="30" max="300" required value={settings.seconds}
         onChange={e => change({ seconds: Number(e.target.value) })} /></label>
     </div>
+    <fieldset className="flight-detail-options">
+      <legend>Show on the flight alert</legend>
+      {(Object.keys(detailLabels) as (keyof FlightDetails)[]).map(key => <label key={key} className="feature-toggle">
+        <input type="checkbox" checked={settings.details[key]}
+          onChange={event => change({ details: { ...settings.details, [key]: event.target.checked } })} />
+        {detailLabels[key]}
+      </label>)}
+    </fieldset>
     <small>Live ADS-B coverage determines which flights appear. Checks run while the display is visible.</small>
   </>;
 }

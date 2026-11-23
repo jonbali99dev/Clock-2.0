@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { activeAt } from './features';
-import type { Aircraft, FlightSettings } from './flights';
+import type { Aircraft, FlightDetails, FlightSettings } from './flights';
 
 type Pass = { aircraft: Aircraft; pass: number; expires: number; route?: string | null };
 
@@ -31,7 +31,7 @@ export function FlightDisplay({ settings, now, paused = false }: { settings: Fli
           shown.current.set(aircraft.id, time);
           const passTime = time + aircraft.seconds * 1000;
           setPass({ aircraft, pass: passTime, expires: Math.max(time, passTime) + settings.seconds * 1000 });
-          if (/^[A-Z0-9]{3,10}$/.test(aircraft.callsign)) {
+          if (settings.details.route && /^[A-Z0-9]{3,10}$/.test(aircraft.callsign)) {
             fetch(`/api/flights?${coords}&route=${encodeURIComponent(aircraft.callsign)}`, { signal: controller.signal })
               .then(response => response.ok ? response.json() : null)
               .then(result => {
@@ -55,20 +55,30 @@ export function FlightDisplay({ settings, now, paused = false }: { settings: Fli
     void poll();
     document.addEventListener('visibilitychange', visibility);
     return () => { controller.abort(); window.clearTimeout(timer); document.removeEventListener('visibilitychange', visibility); };
-  }, [enabled, settings.lat, settings.lon, settings.radius, settings.seconds]);
+  }, [enabled, settings.lat, settings.lon, settings.radius, settings.seconds, settings.details.route]);
 
   if (!enabled || !pass || +now > pass.expires) return null;
-  const { aircraft } = pass;
-  const relative = Math.round((pass.pass - +now) / 1000);
-  return <aside className="flight-overlay" aria-label="Aircraft overhead">
-    <p>{relative > 7 ? 'Approaching' : relative < -15 ? 'Recently overhead' : 'Passing overhead'}</p>
+  return <FlightOverlay aircraft={pass.aircraft} route={pass.route} relative={Math.round((pass.pass - +now) / 1000)}
+    details={settings.details} />;
+}
+
+export function FlightOverlay({ aircraft, route, relative, details, sample = false }: {
+  aircraft: Pick<Aircraft, 'callsign' | 'registration' | 'type' | 'altitude' | 'distance'>;
+  route?: string | null; relative: number; details: FlightDetails; sample?: boolean;
+}) {
+  const status = relative > 7 ? 'Approaching' : relative < -15 ? 'Recently overhead' : 'Passing overhead';
+  const showAircraft = details.aircraft && !!aircraft.type;
+  return <aside className="flight-overlay" aria-label={sample ? 'Aircraft overhead preview' : 'Aircraft overhead'}>
+    {details.status && <p>{status}</p>}
     <h2>{aircraft.callsign || aircraft.registration || 'Aircraft overhead'}</h2>
-    {pass.route && <p className="flight-route">{pass.route}<small>Estimated route</small></p>}
-    <dl>
-      {aircraft.type && <div><dt>Aircraft</dt><dd>{aircraft.type}</dd></div>}
-      <div><dt>Altitude</dt><dd>{aircraft.altitude.toLocaleString()} m</dd></div>
-      <div><dt>Closest pass</dt><dd>{aircraft.distance < .1 ? Math.round(aircraft.distance * 1000) + ' m' : aircraft.distance.toFixed(1) + ' km'}</dd></div>
-    </dl>
-    <small><a href="https://adsb.lol/" target="_blank" rel="noreferrer">adsb.lol</a> · ODbL</small>
+    {details.route && route && <p className="flight-route">{route}<small>Estimated route</small></p>}
+    {(showAircraft || details.altitude || details.distance) && <dl>
+      {showAircraft && <div><dt>Aircraft</dt><dd>{aircraft.type}</dd></div>}
+      {details.altitude && <div><dt>Altitude</dt><dd>{aircraft.altitude.toLocaleString()} m</dd></div>}
+      {details.distance && <div><dt>Closest pass</dt><dd>{aircraft.distance < .1
+        ? Math.round(aircraft.distance * 1000) + ' m' : aircraft.distance.toFixed(1) + ' km'}</dd></div>}
+    </dl>}
+    {sample ? <small>Sample flight</small>
+      : <small><a href="https://adsb.lol/" target="_blank" rel="noreferrer">adsb.lol</a> · ODbL</small>}
   </aside>;
 }

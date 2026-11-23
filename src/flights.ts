@@ -2,15 +2,24 @@ import { coordinate } from './bedside.ts';
 import { bounded, periodFrom } from './features.ts';
 import type { Period } from './features.ts';
 
-export type FlightSettings = { enabled: boolean; period: Period; lat: number | null; lon: number | null; radius: number; seconds: number };
+export type FlightDetails = { status: boolean; aircraft: boolean; altitude: boolean; distance: boolean; route: boolean };
+export type FlightSettings = {
+  enabled: boolean; period: Period; lat: number | null; lon: number | null; radius: number; seconds: number; details: FlightDetails;
+};
 export type Aircraft = { id: string; callsign: string; type: string; registration: string; altitude: number; distance: number; seconds: number };
 type Position = { lat: number; lon: number };
 
 export function flightSettings(value: unknown): FlightSettings {
   const row = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const details = row.details as Partial<FlightDetails> | undefined;
   return { enabled: row.enabled === true, period: periodFrom(row.period as Period | undefined),
     lat: coordinate(row.lat, 85), lon: coordinate(row.lon, 180),
-    radius: bounded(row.radius, 1, 10, 3), seconds: bounded(row.seconds, 30, 300, 90) };
+    radius: bounded(row.radius, 1, 10, 3), seconds: bounded(row.seconds, 30, 300, 90),
+    details: {
+      status: details?.status !== false, aircraft: details?.aircraft !== false, altitude: details?.altitude !== false,
+      distance: details?.distance !== false, route: details?.route !== false,
+    },
+  };
 }
 
 // Same local ground-track model and freshness check used by Overhead.

@@ -1,3 +1,5 @@
+import { defaultFlightSample, FlightPreviewControls } from './flight-preview-controls';
+import { FlightOverlay } from './flight-display';
 import { widgetAppearanceStyle } from './widget-appearance';
 import { DepartureCard } from './transit-display';
 import { PrepTime, TransitControls, TransitSourceControls } from './transit-controls';
@@ -65,7 +67,8 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
   const [dirty, setDirty] = useState(false);
   const [previewWithoutPhotos, setPreviewWithoutPhotos] = useState(false);
   const [previewOrientation, setPreviewOrientation] = useState<PreviewOrientation>('landscape');
-  const [developerPreview, setDeveloperPreview] = useState<{ weather: boolean; transit: boolean; widget: boolean; profileId: string }>();
+  const [developerPreview, setDeveloperPreview] = useState<{ weather: boolean; transit: boolean; widget: boolean; flight: boolean; profileId: string }>();
+  const [flightSample, setFlightSample] = useState(defaultFlightSample);
   const [testAlarm, setTestAlarm] = useState<Alarm>();
   const [testAlarmId, setTestAlarmId] = useState('');
   const testSound = useAlarmSound(testAlarm?.tone);
@@ -193,6 +196,10 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
         <ClockPreview settings={settings} photos={photos} withoutPhotos={settings.clock.photosOff.enabled && previewWithoutPhotos}
           weather={canPreviewWeather && !!developerPreview?.weather} transit={developerPreview?.transit ? previewTransit : undefined}
           orientation={previewOrientation} widget={canPreviewWidget ? widget : undefined} forceWidget={!!developerPreview?.widget}
+          flightPreview={developerPreview?.flight ? <FlightOverlay
+            aircraft={{ ...flightSample, registration: '' }} relative={flightSample.relative}
+            route={flightSample.from.trim() && flightSample.to.trim() ? `${flightSample.from.trim()} → ${flightSample.to.trim()}` : undefined}
+            details={settings.flights.details} sample /> : undefined}
           alarmPreview={testAlarm ? <AlarmOverlay alarm={testAlarm} test sound={testSound} stop={() => setTestAlarm(undefined)} /> : undefined} />
         <audio ref={testSound.audio} preload="none" />
         <div className="preview-footer"><span>Uses this device’s local time</span><span>{themes[settings.theme].label}</span></div>
@@ -200,7 +207,7 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
           <label className="feature-toggle">
             <input type="checkbox" role="switch" checked={!!developerPreview}
               onChange={event => {
-                setDeveloperPreview(event.target.checked ? { weather: false, transit: false, widget: false, profileId: '' } : undefined);
+                setDeveloperPreview(event.target.checked ? { weather: false, transit: false, widget: false, flight: false, profileId: '' } : undefined);
                 if (!event.target.checked) setTestAlarm(undefined);
               }} />
             Developer mode
@@ -232,6 +239,13 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
                   transit: event.target.checked ? false : developerPreview.transit })} />
               Force departure widget
             </label>}
+            <label className="feature-toggle">
+              <input type="checkbox" checked={developerPreview.flight}
+                onChange={event => setDeveloperPreview({ ...developerPreview, flight: event.target.checked })} />
+              Show flight preview
+            </label>
+            {developerPreview.flight && <FlightPreviewControls sample={flightSample}
+              change={patch => setFlightSample(current => ({ ...current, ...patch }))} />}
             {settings.alarms.items.length > 1 && <label className="name-field">Alarm to test
               <select value={selectedTestAlarm?.id} disabled={!!testAlarm} onChange={event => setTestAlarmId(event.target.value)}>
                 {settings.alarms.items.map(alarm => <option value={alarm.id} key={alarm.id}>

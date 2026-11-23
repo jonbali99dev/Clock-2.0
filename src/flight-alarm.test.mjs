@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { approaches, estimatedRoute } from './flights.ts';
+import { approaches, estimatedRoute, flightSettings } from './flights.ts';
 import { alarmsFrom, upcomingAlarm } from './bedside.ts';
 
 test('the next enabled alarm appears within eight hours, including across midnight', () => {
@@ -25,4 +25,13 @@ test('Overhead filters out stale, distant and grounded reports', () => {
   assert.ok(result[0].seconds < 30 && result[0].seconds > 0);
   assert.equal(approaches([flight], { lat: 0, lon: 0 }, now - 26_000, now, 3).length, 0);
   assert.equal(estimatedRoute({ plausible: false, _airports: [{ city: 'A' }, { city: 'B' }] }), null);
+});
+
+test('saved flight alerts preserve existing fields and honour explicit visibility settings', () => {
+  assert.deepEqual(flightSettings({}).details, {
+    status: true, aircraft: true, altitude: true, distance: true, route: true,
+  });
+  assert.deepEqual(flightSettings({ details: { altitude: false, route: false, distance: null } }).details, {
+    status: true, aircraft: true, altitude: false, distance: true, route: false,
+  });
 });
