@@ -197,11 +197,11 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
           weather={canPreviewWeather && !!developerPreview?.weather} transit={developerPreview?.transit ? previewTransit : undefined}
           orientation={previewOrientation} widget={canPreviewWidget ? widget : undefined} forceWidget={!!developerPreview?.widget}
           flightPreview={developerPreview?.flight ? <FlightOverlay
-            aircraft={{ ...flightSample, registration: '' }} relative={flightSample.relative}
+            aircraft={{ ...flightSample, registration: '' }} duration={settings.flights.seconds * 1000}
             route={flightSample.from.trim() && flightSample.to.trim() ? {
               origin: flightSample.from.trim(), destination: flightSample.to.trim(), direction: flightSample.direction || undefined,
             } : undefined}
-            details={settings.flights.details} sample /> : undefined}
+            details={settings.flights.details} size={settings.flights.size} sample /> : undefined}
           alarmPreview={testAlarm ? <AlarmOverlay alarm={testAlarm} test sound={testSound} stop={() => setTestAlarm(undefined)} /> : undefined} />
         <audio ref={testSound.audio} preload="none" />
         <div className="preview-footer"><span>Uses this device’s local time</span><span>{themes[settings.theme].label}</span></div>

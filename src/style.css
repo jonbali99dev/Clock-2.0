@@ -366,12 +366,46 @@ button:disabled { opacity: .55; cursor: default; }
   .rain-times-full { display: none; }
   .rain-times-compact { display: inline; }
 }
-.flight-overlay { position: absolute; inset: 0; z-index: 5; display: grid; align-content: center; align-content: safe center; justify-items: center; gap: clamp(8px, 3vmin, 36px);
-  background: #0a1019f2; color: #eff7ff; padding: 6vmin; text-align: center; overflow: auto; font-size: clamp(16px, 3vmin, 34px); }
+.flight-overlay {
+  --flight-unit: 1vmin;
+  --flight-lane-height: 10vh;
+  --flight-plane-size: min(7vh, calc(var(--flight-scale) * clamp(14px, 4.4 * var(--flight-unit), 40px)));
+  position: absolute; inset: 0; z-index: 5; display: grid; align-content: center; align-content: safe center;
+  justify-items: center; gap: calc(var(--flight-scale) * clamp(6px, 2 * var(--flight-unit), 22px));
+  background: #0a1019f2; color: #eff7ff; padding: var(--flight-lane-height) calc(6 * var(--flight-unit));
+  text-align: center; overflow: auto; font-size: calc(var(--flight-scale) * clamp(16px, 3 * var(--flight-unit), 34px));
+}
+.flight-plane-lane { position: absolute; inset: 0 0 auto; height: 10%; overflow: hidden; pointer-events: none; }
+.flight-plane-track {
+  width: 100%; height: 100%; display: flex; align-items: center;
+  animation: flight-crossing var(--flight-duration) linear var(--flight-delay) both;
+}
+.flight-plane {
+  display: grid; place-items: center; width: var(--flight-plane-size); height: var(--flight-plane-size);
+  font-size: var(--flight-plane-size); line-height: 1; transform: rotate(45deg);
+}
+@keyframes flight-crossing {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(100% - var(--flight-plane-size))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flight-plane-track { animation: none; justify-content: center; }
+}
 .flight-overlay p, .flight-overlay h2, .flight-overlay dl, .flight-overlay dd { margin: 0; }
-.flight-overlay h2 { max-width: 100%; overflow-wrap: anywhere; font-size: clamp(32px, 11vmin, 145px); line-height: 1.04; text-wrap: balance; font-weight: 680; letter-spacing: -.04em; }
-.flight-overlay .flight-airline { max-width: 100%; overflow-wrap: anywhere; font-weight: 650; }
-.flight-overlay .flight-status { color: #d3dfed; font-size: .78em; }
+.flight-overlay h2 {
+  max-width: 100%; overflow-wrap: anywhere; font-size: calc(var(--flight-scale) * clamp(32px, 11 * var(--flight-unit), 145px));
+  line-height: 1.04; text-wrap: balance; font-weight: 680; letter-spacing: -.04em;
+}
+.flight-overlay .flight-airline {
+  display: flex; justify-content: center; align-items: center; gap: .45em;
+  max-width: 100%; overflow-wrap: anywhere; font-weight: 650;
+}
+.flight-logo {
+  display: grid; place-items: center; flex: 0 0 2.25em; height: 2.25em; overflow: hidden;
+  border-radius: .35em; background: #f6f8fb; color: #182231; font-size: .72em; font-weight: 750;
+}
+.flight-logo img { width: 100%; height: 100%; object-fit: contain; }
+.flight-overlay .flight-estimate { color: #d3dfed; font-size: .78em; }
 .flight-overlay dl { display: flex; flex-wrap: wrap; gap: .7em 1.5em; justify-content: center; max-width: 100%; }
 .flight-overlay dt { color: #d3dfed; font-size: .72em; }
 .flight-overlay dd { font-weight: 650; overflow-wrap: anywhere; }
@@ -454,10 +488,11 @@ button:disabled { opacity: .55; cursor: default; }
 .preview-stage .transit-cards { --transit-font-size: 15px; }
 .preview-stage .alarm-card { font-size: 16px; gap: 12px; padding: 22px; }
 .preview-stage .flight-overlay {
-  gap: clamp(8px, 3cqmin, 36px); padding: 6cqmin;
-  font-size: clamp(16px, 5cqmin, 34px);
+  --flight-unit: 1cqmin;
+  --flight-lane-height: 10cqh;
+  --flight-plane-size: min(7cqh, calc(var(--flight-scale) * clamp(14px, 4.4cqmin, 40px)));
 }
-.preview-stage .flight-overlay h2 { font-size: clamp(32px, 11cqmin, 145px); }
+.preview-stage .flight-plane-track { animation-iteration-count: infinite; }
 .flight-preview-controls, .flight-detail-options { display: grid; gap: 9px; }
 .flight-preview-controls { width: 100%; }
 .preview-stage .ringing-time { font-size: 85px; }

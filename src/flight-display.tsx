@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { activeAt } from './features';
-import { flightAirline, flightHeadline } from './flights';
+import { flightAirline, flightAirlineCode, flightAircraftModel, flightHeadline } from './flights';
 import type { Aircraft, FlightDetails, FlightRoute, FlightSettings } from './flights';
 
-type Pass = { aircraft: Aircraft; pass: number; expires: number; route?: FlightRoute | null };
+type Pass = { aircraft: Aircraft; started: number; expires: number; route?: FlightRoute | null };
 
 export function FlightDisplay({ settings, now, paused = false }: { settings: FlightSettings; now: Date; paused?: boolean }) {
   const [pass, setPass] = useState<Pass>();
@@ -31,7 +32,7 @@ export function FlightDisplay({ settings, now, paused = false }: { settings: Fli
         if (aircraft) {
           shown.current.set(aircraft.id, time);
           const passTime = time + aircraft.seconds * 1000;
-          setPass({ aircraft, pass: passTime, expires: Math.max(time, passTime) + settings.seconds * 1000 });
+          setPass({ aircraft, started: time, expires: Math.max(time, passTime) + settings.seconds * 1000 });
           if (settings.details.route && /^[A-Z0-9]{3,10}$/.test(aircraft.callsign)) {
             fetch(`/api/flights?${coords}&route=${encodeURIComponent(aircraft.callsign)}`, { signal: controller.signal })
               .then(response => response.ok ? response.json() : null)
@@ -60,33 +61,52 @@ export function FlightDisplay({ settings, now, paused = false }: { settings: Fli
   }, [enabled, settings.lat, settings.lon, settings.radius, settings.seconds, settings.details.route]);
 
   if (!enabled || !pass || +now > pass.expires) return null;
-  return <FlightOverlay aircraft={pass.aircraft} route={pass.route} relative={Math.round((pass.pass - +now) / 1000)}
-    details={settings.details} />;
+  return <FlightOverlay key={pass.started} aircraft={pass.aircraft} route={pass.route}
+    duration={pass.expires - pass.started} started={pass.started} details={settings.details} size={settings.size} />;
 }
 
-export function FlightOverlay({ aircraft, route, relative, details, sample = false }: {
-  aircraft: Pick<Aircraft, 'callsign' | 'registration' | 'type' | 'altitude' | 'distance'>;
-  route?: FlightRoute | null; relative: number; details: FlightDetails; sample?: boolean;
+function AirlineLogo({ code }: { code: string }) {
+  const [failed, setFailed] = useState(false);
+  return <span className="flight-logo" aria-hidden="true">{failed ? code :
+    <img src={`https://images.kiwi.com/airlines/64/${code}.png`} alt="" referrerPolicy="no-referrer"
+      onError={() => setFailed(true)} />}
+  </span>;
+}
+
+export function FlightOverlay({ aircraft, route, duration, started, details, size, sample = false }: {
+  aircraft: Pick<Aircraft, 'callsign' | 'registration' | 'type' | 'model' | 'altitude' | 'distance'>;
+  route?: FlightRoute | null; duration: number; started?: number; details: FlightDetails; size: number; sample?: boolean;
 }) {
-  const status = relative > 7 ? 'Approaching' : relative < -15 ? 'Recently overhead' : 'Passing overhead';
-  const showAircraft = details.aircraft && !!aircraft.type;
+  const [elapsed] = useState(() => started === undefined ? 0 : Math.max(0, Date.now() - started));
   const visibleRoute = details.route ? route : undefined;
-  const identifier = aircraft.callsign || aircraft.registration || 'Unidentified flight';
-  return <aside className="flight-overlay" aria-label={sample ? 'Aircraft overhead preview' : 'Aircraft overhead'}>
-    <p className="flight-airline">{flightAirline(aircraft.callsign, visibleRoute)}</p>
-    <h2>{flightHeadline(identifier, visibleRoute)}</h2>
-    {(visibleRoute || details.status) && <p className="flight-status">
-      {visibleRoute && 'Estimated route'}{visibleRoute && details.status && ' · '}{details.status && status}
+  const flightCode = details.code ? route?.flightCode || aircraft.callsign || aircraft.registration : '';
+  const headline = flightHeadline(flightCode || 'Aircraft overhead', visibleRoute);
+  const airline = flightAirline(aircraft.callsign, route);
+  const showCode = visibleRoute && flightCode;
+  const model = details.aircraft && flightAircraftModel(aircraft.type, aircraft.model);
+  const logo = flightAirlineCode(aircraft.callsign, route);
+  const style = { '--flight-scale': size / 100, '--flight-duration': `${duration}ms`,
+    '--flight-delay': `-${elapsed}ms` } as CSSProperties;
+  return <aside className="flight-overlay" style={style} aria-label={sample ? 'Aircraft overhead preview' : 'Aircraft overhead'}>
+    <div className="flight-plane-lane" aria-hidden="true">
+      <span className="flight-plane-track"><span className="flight-plane">✈︎</span></span>
+    </div>
+    {airline !== headline && <p className="flight-airline">
+      {logo && <AirlineLogo key={logo} code={logo} />}
+      <span>{airline}</span>
     </p>}
-    {(showAircraft || details.altitude || details.distance) && <dl>
-      {showAircraft && <div><dt>Aircraft</dt><dd>{aircraft.type}</dd></div>}
+    <h2>{headline}</h2>
+    {visibleRoute && <p className="flight-estimate">Estimated route</p>}
+    {(showCode || model || details.altitude || details.distance) && <dl>
+      {showCode && <div><dt>Flight</dt><dd>{flightCode}</dd></div>}
+      {model && <div><dt>Aircraft</dt><dd>{model}</dd></div>}
       {details.altitude && <div><dt>Altitude</dt><dd>{aircraft.altitude.toLocaleString()} m</dd></div>}
       {details.distance && <div><dt>Closest pass</dt><dd>{aircraft.distance < .1
         ? Math.round(aircraft.distance * 1000) + ' m' : aircraft.distance.toFixed(1) + ' km'}</dd></div>}
     </dl>}
     {sample ? <small>Sample flight</small>
       : <small><a href="https://adsb.lol/" target="_blank" rel="noreferrer">adsb.lol</a> · ODbL
-        {visibleRoute?.source === 'adsbdb' && <> · <a href="https://adsbdb.com/" target="_blank" rel="noreferrer">adsbdb.com</a></>}
+        {route?.source === 'adsbdb' && <> · <a href="https://adsbdb.com/" target="_blank" rel="noreferrer">adsbdb.com</a></>}
       </small>}
   </aside>;
 }

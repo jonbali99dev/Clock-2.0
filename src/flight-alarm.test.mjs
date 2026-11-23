@@ -31,10 +31,10 @@ test('Overhead filters out stale, distant and grounded reports', () => {
 
 test('saved flight alerts preserve existing fields and honour explicit visibility settings', () => {
   assert.deepEqual(flightSettings({}).details, {
-    status: true, aircraft: true, altitude: true, distance: true, route: true,
+    code: true, aircraft: true, altitude: true, distance: true, route: true,
   });
-  assert.deepEqual(flightSettings({ details: { altitude: false, route: false, distance: null } }).details, {
-    status: true, aircraft: true, altitude: false, distance: true, route: false,
+  assert.deepEqual(flightSettings({ details: { status: false, altitude: false, route: false, distance: null } }).details, {
+    code: true, aircraft: true, altitude: false, distance: true, route: false,
   });
 });
 
@@ -53,13 +53,13 @@ test('estimated routes identify the local endpoint and preserve route order when
 
 test('standing routes require a matching callsign and a nearby airport', () => {
   const data = { response: { flightroute: {
-    callsign_icao: 'QFA412', airline: { name: 'Qantas' },
+    callsign_icao: 'QFA412', callsign_iata: 'QF412', airline: { name: 'Qantas', iata: 'QF' },
     origin: { iata_code: 'MEL', municipality: 'Melbourne', latitude: -37.6733, longitude: 144.843 },
     destination: { iata_code: 'SYD', municipality: 'Sydney', latitude: -33.9461, longitude: 151.177 },
   } } };
   const site = { lat: -33.91, lon: 151.16 };
   assert.deepEqual(flights.standingFlightRoute(data, 'QFA412', site), {
-    origin: 'Melbourne', destination: 'Sydney', direction: 'arrival', airline: 'Qantas', source: 'adsbdb',
+    origin: 'Melbourne', destination: 'Sydney', direction: 'arrival', airline: 'Qantas', airlineCode: 'QF', flightCode: 'QF412', source: 'adsbdb',
   });
   assert.equal(flights.standingFlightRoute(data, 'QFA413', site), null);
   assert.equal(flights.standingFlightRoute(data, 'QFA412', { lat: -35, lon: 149 }), null);
@@ -93,4 +93,22 @@ test('the route API keeps the text read by displays opened before a release', as
   });
   assert.equal(reply.route, 'Sydney → Melbourne');
   assert.equal(reply.routeDetails.direction, 'departure');
+});
+
+test('flight alert size defaults to 100% and stays within its controller range', () => {
+  assert.equal(flightSettings({}).size, 100);
+  assert.equal(flightSettings({ size: 115 }).size, 115);
+  assert.equal(flightSettings({ size: 400 }).size, 150);
+  assert.equal(flightSettings({ size: 1 }).size, 60);
+  assert.equal(flightSettings({ details: { code: false } }).details.code, false);
+});
+
+test('airline logos use trusted IATA codes and aircraft models fall back to the reported type', () => {
+  assert.equal(flights.flightAirlineCode('QFA412'), 'QF');
+  assert.equal(flights.flightAirlineCode('TGW410'), 'TR');
+  assert.equal(flights.flightAirlineCode('VH-ABC'), undefined);
+  assert.equal(flights.flightAirlineCode('QFA412', { airlineCode: '../xx' }), 'QF');
+  assert.equal(flights.flightAircraftModel('B738'), 'Boeing 737-800');
+  assert.equal(flights.flightAircraftModel('C172', 'Cessna 172 Skyhawk'), 'Cessna 172 Skyhawk');
+  assert.equal(flights.flightAircraftModel('C172'), 'C172');
 });

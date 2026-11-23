@@ -1,7 +1,7 @@
 import type { FlightDirection } from './flights';
 
 export const defaultFlightSample = {
-  callsign: 'QFA123', type: 'B738', altitude: 7600, distance: 1.2, relative: 15,
+  callsign: 'QFA123', type: 'B738', altitude: 7600, distance: 1.2,
   from: 'Sydney', to: 'Melbourne', direction: 'departure' as FlightDirection | '',
 };
 
@@ -12,13 +12,6 @@ export function FlightPreviewControls({ sample, change }: {
 }) {
   return <fieldset className="flight-preview-controls">
     <legend>Sample flight</legend>
-    <label className="name-field">Pass stage
-      <select value={sample.relative} onChange={event => change({ relative: Number(event.target.value) })}>
-        <option value={15}>Approaching</option>
-        <option value={0}>Passing overhead</option>
-        <option value={-30}>Recently overhead</option>
-      </select>
-    </label>
     <label className="name-field">Flight direction
       <select value={sample.direction} onChange={event => change({ direction: event.target.value as FlightSample['direction'] })}>
         <option value="departure">Leaving origin</option>
