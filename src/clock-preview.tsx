@@ -10,9 +10,9 @@ import type { TransitProfile, TransitWidgetSettings } from './transit';
 
 export type PreviewOrientation = 'landscape' | 'portrait';
 
-export function ClockPreview({ settings, photos, withoutPhotos, weather, transit, widget, forceWidget, orientation, alarmPreview }: {
+export function ClockPreview({ settings, photos, withoutPhotos, weather, transit, widget, forceWidget, orientation, alarmPreview, flightPreview }: {
   settings: Settings; photos: Photo[]; withoutPhotos: boolean; weather: boolean; transit?: TransitProfile;
-  widget?: TransitWidgetSettings; forceWidget: boolean; orientation: PreviewOrientation; alarmPreview?: ReactNode;
+  widget?: TransitWidgetSettings; forceWidget: boolean; orientation: PreviewOrientation; alarmPreview?: ReactNode; flightPreview?: ReactNode;
 }) {
   const [now, setNow] = useState(() => new Date());
   const [scale, setScale] = useState(1);
@@ -56,6 +56,7 @@ export function ClockPreview({ settings, photos, withoutPhotos, weather, transit
           key={JSON.stringify([transit.id, transit.stop?.id, transit.stop?.platform, transit.routes])} /> : undefined}
         widgetStatus={showWidget && widget ? <TransitDisplay format={settings.format} variant="widget" settings={widget} now={+now}
           key={JSON.stringify([widget.stop?.id, widget.stop?.platform, widget.routes])} /> : undefined} />
+      {flightPreview}
       {alarmPreview}
     </div>
   </div>;
