@@ -198,7 +198,9 @@ export function Editor({ item, legacy, creating = false, onSave, onDelete, setBu
           orientation={previewOrientation} widget={canPreviewWidget ? widget : undefined} forceWidget={!!developerPreview?.widget}
           flightPreview={developerPreview?.flight ? <FlightOverlay
             aircraft={{ ...flightSample, registration: '' }} relative={flightSample.relative}
-            route={flightSample.from.trim() && flightSample.to.trim() ? `${flightSample.from.trim()} → ${flightSample.to.trim()}` : undefined}
+            route={flightSample.from.trim() && flightSample.to.trim() ? {
+              origin: flightSample.from.trim(), destination: flightSample.to.trim(), direction: flightSample.direction || undefined,
+            } : undefined}
             details={settings.flights.details} sample /> : undefined}
           alarmPreview={testAlarm ? <AlarmOverlay alarm={testAlarm} test sound={testSound} stop={() => setTestAlarm(undefined)} /> : undefined} />
         <audio ref={testSound.audio} preload="none" />

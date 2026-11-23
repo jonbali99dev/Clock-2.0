@@ -2,7 +2,7 @@ import type { ServerResponse } from 'node:http';
 import { HttpError, sendError } from '../server/account.ts';
 import type { Request } from '../server/account.ts';
 import { coordinate } from '../src/bedside.ts';
-import { approaches, estimatedRoute } from '../src/flights.ts';
+import { approaches, estimatedRoute, standingFlightRoute } from '../src/flights.ts';
 
 export default async function flightsHandler(req: Request, res: ServerResponse) {
   try {
@@ -15,8 +15,14 @@ export default async function flightsHandler(req: Request, res: ServerResponse) 
     let result;
     if (callsign !== null) {
       if (!/^[A-Z0-9]{3,10}$/.test(callsign)) throw new HttpError(400, 'Invalid callsign.');
-      const response = await fetch(`https://api.adsb.lol/api/0/route/${callsign}/${lat}/${lon}`, { signal: AbortSignal.timeout(3000) });
-      result = { route: response.ok ? estimatedRoute(await response.json()) : null };
+      const site = { lat, lon };
+      const primary = await routeData(`https://api.adsb.lol/api/0/route/${callsign}/${lat}/${lon}`, 3000);
+      let route = estimatedRoute(primary, site);
+      if (!route) {
+        const standing = await routeData(`https://api.adsbdb.com/v0/callsign/${callsign}`, 5000);
+        route = standingFlightRoute(standing, callsign, site);
+      }
+      result = { route: route ? `${route.origin} → ${route.destination}` : null, routeDetails: route };
     } else {
       const radius = Number(q.get('radius') ?? 3);
       if (!Number.isInteger(radius) || radius < 1 || radius > 10) throw new HttpError(400, 'Invalid radius.');
@@ -34,5 +40,14 @@ export default async function flightsHandler(req: Request, res: ServerResponse) 
     res.end(JSON.stringify(result));
   } catch (error) {
     return sendError(res, error instanceof HttpError ? error : new HttpError(503, 'Flight feed temporarily unavailable.'));
+  }
+}
+
+async function routeData(url: string, timeout: number): Promise<unknown> {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
   }
 }

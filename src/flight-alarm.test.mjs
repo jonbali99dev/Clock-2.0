@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { approaches, estimatedRoute, flightSettings } from './flights.ts';
+import * as flights from './flights.ts';
+import flightsHandler from '../api/flights.ts';
 import { alarmsFrom, upcomingAlarm } from './bedside.ts';
 
 test('the next enabled alarm appears within eight hours, including across midnight', () => {
@@ -34,4 +36,61 @@ test('saved flight alerts preserve existing fields and honour explicit visibilit
   assert.deepEqual(flightSettings({ details: { altitude: false, route: false, distance: null } }).details, {
     status: true, aircraft: true, altitude: false, distance: true, route: false,
   });
+});
+
+test('estimated routes identify the local endpoint and preserve route order when it is unclear', () => {
+  const sydney = { location: 'Sydney', iata: 'SYD', lat: -33.9461, lon: 151.177 };
+  const melbourne = { location: 'Melbourne', iata: 'MEL', lat: -37.6733, lon: 144.843 };
+  const site = { lat: -33.91, lon: 151.16 };
+  const estimate = (origin, destination, position) =>
+    estimatedRoute([{ plausible: true, _airports: [origin, destination] }], position);
+  assert.equal(estimate(sydney, melbourne, site)?.direction, 'departure');
+  assert.equal(estimate(melbourne, sydney, site)?.direction, 'arrival');
+  assert.equal(estimate(sydney, melbourne, { lat: -35, lon: 149 })?.direction, undefined);
+  assert.equal(estimate(sydney, { location: 'Melbourne' }, site)?.direction, undefined);
+  assert.equal(estimate(sydney, { ...sydney, location: 'Bankstown' }, site)?.direction, undefined);
+});
+
+test('standing routes require a matching callsign and a nearby airport', () => {
+  const data = { response: { flightroute: {
+    callsign_icao: 'QFA412', airline: { name: 'Qantas' },
+    origin: { iata_code: 'MEL', municipality: 'Melbourne', latitude: -37.6733, longitude: 144.843 },
+    destination: { iata_code: 'SYD', municipality: 'Sydney', latitude: -33.9461, longitude: 151.177 },
+  } } };
+  const site = { lat: -33.91, lon: 151.16 };
+  assert.deepEqual(flights.standingFlightRoute(data, 'QFA412', site), {
+    origin: 'Melbourne', destination: 'Sydney', direction: 'arrival', airline: 'Qantas', source: 'adsbdb',
+  });
+  assert.equal(flights.standingFlightRoute(data, 'QFA413', site), null);
+  assert.equal(flights.standingFlightRoute(data, 'QFA412', { lat: -35, lon: 149 }), null);
+  const route = data.response.flightroute;
+  route.origin = { iata_code: 'BWU', municipality: 'Bankstown', latitude: -33.9244, longitude: 150.988 };
+  const nearby = flights.standingFlightRoute(data, 'QFA412', site);
+  assert.ok(nearby);
+  assert.equal(flights.flightHeadline('QFA412', nearby), 'Bankstown → Sydney');
+});
+
+test('flight headlines use the far endpoint or both cities and fall back to the flight identifier', () => {
+  const route = { origin: 'Sydney', destination: 'Melbourne' };
+  assert.equal(flights.flightHeadline('QFA412', { ...route, direction: 'departure' }), 'To Melbourne');
+  assert.equal(flights.flightHeadline('QFA412', { ...route, direction: 'arrival' }), 'From Sydney');
+  assert.equal(flights.flightHeadline('QFA412', route), 'Sydney → Melbourne');
+  assert.equal(flights.flightHeadline('QFA412'), 'QFA412');
+  assert.equal(flights.flightAirline('QFA412'), 'Qantas');
+  assert.equal(flights.flightAirline('TGW410'), 'Scoot');
+  assert.equal(flights.flightAirline('VH-ABC'), 'Aircraft overhead');
+});
+
+test('the route API keeps the text read by displays opened before a release', async context => {
+  context.mock.method(globalThis, 'fetch', async () => Response.json({
+    plausible: true, _airports: [{ city: 'Sydney', lat: -33.9461, lon: 151.177 },
+      { city: 'Melbourne', lat: -37.6733, lon: 144.843 }],
+  }));
+  let reply;
+  await flightsHandler({ method: 'GET', url: '/api/flights?lat=-33.91&lon=151.16&route=QFA412' }, {
+    setHeader() {},
+    end(body) { reply = JSON.parse(body); },
+  });
+  assert.equal(reply.route, 'Sydney → Melbourne');
+  assert.equal(reply.routeDetails.direction, 'departure');
 });
