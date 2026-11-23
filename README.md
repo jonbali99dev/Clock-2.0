@@ -29,6 +29,7 @@ Clock 2.0 is already built and running. The latest verified feature release is P
 - The clock uses the device's time. It supports 12/24-hour formats, optional date and seconds, three layouts, colour presets and custom colours, adjustable size and position, and text shadows. **Clock without photos** can use separate layout, size, and position settings whenever photos are absent.
 - Use **Fullscreen** where Chrome supports it. The manifest supports opening from the Home Screen on compatible devices. The **Display gesture cheat sheet** is in the controller.
 - The display uses matching left and right margins based on the larger device safe-area inset. Departure cards stack when space is too narrow for two columns, keeping the departure time and AM/PM together.
+- While Weather is open, the clock scales down if needed to fit beside or above the forecast. It returns to the configured size when Weather closes.
 
 | Gesture | What it does |
 | --- | --- |

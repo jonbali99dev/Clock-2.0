@@ -3,7 +3,7 @@ import { carouselVisible } from './display-cycle';
 import type { CarouselOverride } from './display-cycle';
 import { keyboardAction } from './display-gestures';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { clockAppearance, clockOpacity, clockParts } from './clock';
 import type { Settings } from './clock';
 import { activeAt } from './features';
@@ -22,6 +22,9 @@ export function ClockView({
 }) {
   const [slide, setSlide] = useState(0);
   const [photoOverride, setPhotoOverride] = useState<CarouselOverride>();
+  const [weatherFit, setWeatherFit] = useState(1);
+  const clockArea = useRef<HTMLDivElement>(null);
+  const positionedClock = useRef<HTMLDivElement>(null);
   const handledToggle = useRef(photoToggle);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -39,7 +42,27 @@ export function ClockView({
   const showPhotos = photosAvailable && photosVisible && !previewWithoutPhotos;
   const rotatePhotos = photosAvailable && (photosScheduled || photosVisible);
   const showClock = previewForceClock || (settings.clock.enabled && activeAt(settings.clock.period, now));
+  const hasClockContent = showClock || !!dateStatus || !!widgetStatus;
   const appearance = clockAppearance(settings, showPhotos);
+  useLayoutEffect(() => {
+    const area = clockArea.current;
+    const content = positionedClock.current;
+    if (!weatherVisible || hidden || !area || !content) return;
+
+    const fit = () => {
+      if (!area.clientWidth || !area.clientHeight || !content.offsetWidth || !content.offsetHeight) return;
+      setWeatherFit(Math.min(1, area.clientWidth / content.offsetWidth, area.clientHeight / content.offsetHeight));
+    };
+    fit();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(fit);
+      observer.observe(area);
+      observer.observe(content);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [weatherVisible, hidden, hasClockContent, appearance.layout, appearance.size]);
   const ordered = useMemo(() => orderedPhotos(photos, settings.photos.order), [photos, settings.photos.order]);
   const current = ordered[slide % (ordered.length || 1)];
   useEffect(() => {
@@ -77,10 +100,11 @@ export function ClockView({
         </div>
       )}
       <div className={`clock-layout${weatherVisible ? ' with-weather weather-' + settings.weather.side : ''}`}>
-        <div className="clock-area">
-          {(showClock || dateStatus || widgetStatus) && <div className="clock-scale positioned-clock" style={{
+        <div className="clock-area" ref={clockArea}>
+          {hasClockContent && <div className="clock-scale positioned-clock" ref={positionedClock} style={{
             fontSize: appearance.size + '%', left: appearance.x + '%', top: appearance.y + '%',
-            transform: `translate(-${appearance.x}%, -${appearance.y}%)`,
+            transform: `translate(-${appearance.x}%, -${appearance.y}%)${weatherVisible ? ` scale(${weatherFit})` : ''}`,
+            transformOrigin: weatherVisible ? `${appearance.x}% ${appearance.y}%` : undefined,
           }}>
             <div className={`clock-face${onStandby ? ' standby-target' : ''} shadow-${settings.clock.shadow}`} style={{
               transform: settings.theme === 'oled' ? `translate(${offset * 3}px, ${offset * 2}px)` : undefined,
