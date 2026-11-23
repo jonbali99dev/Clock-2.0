@@ -8,6 +8,29 @@ export type FlightSettings = {
 };
 export type Aircraft = { id: string; callsign: string; type: string; registration: string; altitude: number; distance: number; seconds: number };
 type Position = { lat: number; lon: number };
+export type FlightDirection = 'departure' | 'arrival';
+export type FlightRoute = {
+  origin: string; destination: string; direction?: FlightDirection; airline?: string; source?: 'adsbdb';
+};
+
+const airlineNames: Partial<Record<string, string>> = {
+  QFA: 'Qantas', VOZ: 'Virgin Australia', JST: 'Jetstar', RXA: 'Rex', UAE: 'Emirates',
+  SIA: 'Singapore Airlines', ANZ: 'Air New Zealand', QTR: 'Qatar Airways', CPA: 'Cathay Pacific',
+  ETD: 'Etihad', THA: 'Thai Airways', ANA: 'ANA', JAL: 'Japan Airlines', UAL: 'United Airlines',
+  DAL: 'Delta Air Lines', CSN: 'China Southern', CES: 'China Eastern', CCA: 'Air China',
+  TGW: 'Scoot', QLK: 'QantasLink',
+};
+
+export function flightAirline(callsign: string, route?: FlightRoute | null): string {
+  return route?.airline || airlineNames[callsign.slice(0, 3).toUpperCase()] || 'Aircraft overhead';
+}
+
+export function flightHeadline(identifier: string, route?: FlightRoute | null): string {
+  if (!route) return identifier;
+  if (route.direction === 'departure') return `To ${route.destination}`;
+  if (route.direction === 'arrival') return `From ${route.origin}`;
+  return `${route.origin} → ${route.destination}`;
+}
 
 export function flightSettings(value: unknown): FlightSettings {
   const row = value && typeof value === 'object' ? value as Record<string, unknown> : {};
@@ -52,10 +75,55 @@ export function approaches(items: unknown[], site: Position, observed: number, n
   return found.sort((a, b) => Math.abs(a.seconds) - Math.abs(b.seconds));
 }
 
-export function estimatedRoute(raw: unknown): string | null {
-  const candidate = Array.isArray(raw) ? raw[0] : raw;
+type RouteAirport = {
+  location?: unknown; city?: unknown; municipality?: unknown; name?: unknown;
+  iata?: unknown; icao?: unknown; iata_code?: unknown; icao_code?: unknown;
+  lat?: unknown; lon?: unknown; lng?: unknown; latitude?: unknown; longitude?: unknown;
+};
+
+function routeAirport(data?: RouteAirport | null) {
+  const name = [data?.location, data?.city, data?.municipality, data?.iata, data?.iata_code,
+    data?.name, data?.icao, data?.icao_code].find(value => typeof value === 'string' && value.trim() && value.length <= 80);
+  if (typeof name !== 'string') return null;
+  return { name: name.trim(), lat: coordinate(data?.lat ?? data?.latitude, 90),
+    lon: coordinate(data?.lon ?? data?.lng ?? data?.longitude, 180) };
+}
+
+function nearAirport(airport: NonNullable<ReturnType<typeof routeAirport>>, site: Position): boolean | undefined {
+  if (airport.lat === null || airport.lon === null) return;
+  const north = (airport.lat - site.lat) * 111.195;
+  const east = ((airport.lon - site.lon + 540) % 360 - 180) * 111.195 * Math.cos(site.lat * Math.PI / 180);
+  return Math.hypot(north, east) <= 35;
+}
+
+function routeDirection(nearOrigin?: boolean, nearDestination?: boolean): FlightDirection | undefined {
+  if (nearOrigin === true && nearDestination === false) return 'departure';
+  if (nearOrigin === false && nearDestination === true) return 'arrival';
+}
+
+export function estimatedRoute(raw: unknown, site?: Position): FlightRoute | null {
+  const candidate = (Array.isArray(raw) ? raw[0] : raw) as { plausible?: unknown; _airports?: RouteAirport[] } | null;
   if (candidate?.plausible !== true || !Array.isArray(candidate._airports) || candidate._airports.length !== 2) return null;
-  const names = candidate._airports.map((airport: { location?: unknown; city?: unknown; iata?: unknown }) =>
-    airport?.location || airport?.city || airport?.iata);
-  return names.every((name: unknown) => typeof name === 'string' && name.trim() && name.length <= 80) ? names.join(' → ') : null;
+  const [origin, destination] = candidate._airports.map(routeAirport);
+  if (!origin || !destination) return null;
+  const direction = site && routeDirection(nearAirport(origin, site), nearAirport(destination, site));
+  return { origin: origin.name, destination: destination.name, direction };
+}
+
+export function standingFlightRoute(raw: unknown, callsign: string, site: Position): FlightRoute | null {
+  const data = raw as { response?: { flightroute?: {
+    callsign_icao?: unknown; airline?: { name?: unknown }; origin?: RouteAirport; destination?: RouteAirport;
+  } } } | null;
+  const route = data?.response?.flightroute;
+  if (route?.callsign_icao !== callsign) return null;
+  const origin = routeAirport(route.origin);
+  const destination = routeAirport(route.destination);
+  if (!origin || !destination) return null;
+  const nearOrigin = nearAirport(origin, site);
+  const nearDestination = nearAirport(destination, site);
+  if (!nearOrigin && !nearDestination) return null;
+  const direction = routeDirection(nearOrigin, nearDestination);
+  const name = route.airline?.name;
+  const airline = typeof name === 'string' && name.length <= 80 ? name.trim() : undefined;
+  return { origin: origin.name, destination: destination.name, direction, airline, source: 'adsbdb' };
 }
