@@ -294,6 +294,9 @@ button:disabled { opacity: .55; cursor: default; }
 .clock-layout.with-weather.weather-left { grid-template-columns: minmax(235px, 49%) minmax(0, 1fr); }
 .clock-layout.with-weather.weather-left > aside { grid-row: 1; grid-column: 1; }
 .clock-layout.with-weather.weather-left > .clock-area { grid-row: 1; grid-column: 2; }
+.with-weather .clock-area { margin: 8px; }
+.with-weather .positioned-clock { max-width: none; }
+.with-weather .transit-cards { max-width: 100cqi; }
 .display .with-weather { font-size: min(10.5vw, 22vh); }
 .weather-display {
   --weather-gutter: clamp(18px, 3vw, 54px);
