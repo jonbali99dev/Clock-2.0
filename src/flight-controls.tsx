@@ -3,7 +3,7 @@ import type { FlightDetails, FlightSettings } from './flights';
 import type { Weather } from './bedside';
 
 const detailLabels: Record<keyof FlightDetails, string> = {
-  status: 'Pass status', aircraft: 'Aircraft type', altitude: 'Altitude', distance: 'Closest pass', route: 'Estimated route',
+  code: 'Flight code', aircraft: 'Aircraft model', altitude: 'Altitude', distance: 'Closest pass', route: 'Estimated route',
 };
 
 export function FlightControls({ settings, weather, change }: {
@@ -38,6 +38,10 @@ export function FlightControls({ settings, weather, change }: {
       <label className="name-field">Keep alert after pass (seconds)<input type="number" min="30" max="300" required value={settings.seconds}
         onChange={e => change({ seconds: Number(e.target.value) })} /></label>
     </div>
+    <label className="range"><span>Flight alert size <span aria-hidden="true">{settings.size}%</span></span>
+      <input type="range" aria-label="Flight alert size" min={60} max={150} step={5} value={settings.size}
+        onChange={event => change({ size: event.target.valueAsNumber })} />
+    </label>
     <fieldset className="flight-detail-options">
       <legend>Show on the flight alert</legend>
       {(Object.keys(detailLabels) as (keyof FlightDetails)[]).map(key => <label key={key} className="feature-toggle">

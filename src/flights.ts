@@ -2,27 +2,44 @@ import { coordinate } from './bedside.ts';
 import { bounded, periodFrom } from './features.ts';
 import type { Period } from './features.ts';
 
-export type FlightDetails = { status: boolean; aircraft: boolean; altitude: boolean; distance: boolean; route: boolean };
+export type FlightDetails = { code: boolean; aircraft: boolean; altitude: boolean; distance: boolean; route: boolean };
 export type FlightSettings = {
-  enabled: boolean; period: Period; lat: number | null; lon: number | null; radius: number; seconds: number; details: FlightDetails;
+  enabled: boolean; period: Period; lat: number | null; lon: number | null; radius: number; seconds: number; size: number; details: FlightDetails;
 };
-export type Aircraft = { id: string; callsign: string; type: string; registration: string; altitude: number; distance: number; seconds: number };
+export type Aircraft = { id: string; callsign: string; type: string; model?: string; registration: string; altitude: number; distance: number; seconds: number };
 type Position = { lat: number; lon: number };
 export type FlightDirection = 'departure' | 'arrival';
 export type FlightRoute = {
-  origin: string; destination: string; direction?: FlightDirection; airline?: string; source?: 'adsbdb';
+  origin: string; destination: string; direction?: FlightDirection; airline?: string; airlineCode?: string; flightCode?: string; source?: 'adsbdb';
 };
 
-const airlineNames: Partial<Record<string, string>> = {
-  QFA: 'Qantas', VOZ: 'Virgin Australia', JST: 'Jetstar', RXA: 'Rex', UAE: 'Emirates',
-  SIA: 'Singapore Airlines', ANZ: 'Air New Zealand', QTR: 'Qatar Airways', CPA: 'Cathay Pacific',
-  ETD: 'Etihad', THA: 'Thai Airways', ANA: 'ANA', JAL: 'Japan Airlines', UAL: 'United Airlines',
-  DAL: 'Delta Air Lines', CSN: 'China Southern', CES: 'China Eastern', CCA: 'Air China',
-  TGW: 'Scoot', QLK: 'QantasLink',
+const airlines: Partial<Record<string, [name: string, code: string]>> = {
+  QFA: ['Qantas', 'QF'], VOZ: ['Virgin Australia', 'VA'], JST: ['Jetstar', 'JQ'], RXA: ['Rex', 'ZL'],
+  UAE: ['Emirates', 'EK'], SIA: ['Singapore Airlines', 'SQ'], ANZ: ['Air New Zealand', 'NZ'],
+  QTR: ['Qatar Airways', 'QR'], CPA: ['Cathay Pacific', 'CX'], ETD: ['Etihad', 'EY'],
+  THA: ['Thai Airways', 'TG'], ANA: ['ANA', 'NH'], JAL: ['Japan Airlines', 'JL'],
+  UAL: ['United Airlines', 'UA'], DAL: ['Delta Air Lines', 'DL'], CSN: ['China Southern', 'CZ'],
+  CES: ['China Eastern', 'MU'], CCA: ['Air China', 'CA'], TGW: ['Scoot', 'TR'], QLK: ['QantasLink', 'QF'],
+};
+
+const aircraftModels: Partial<Record<string, string>> = {
+  B738: 'Boeing 737-800', B38M: 'Boeing 737 MAX 8', B789: 'Boeing 787-9', B788: 'Boeing 787-8',
+  B77W: 'Boeing 777-300ER', B744: 'Boeing 747-400', A388: 'Airbus A380', A320: 'Airbus A320',
+  A20N: 'Airbus A320neo', A321: 'Airbus A321', A21N: 'Airbus A321neo', A333: 'Airbus A330-300',
+  A359: 'Airbus A350-900', DH8D: 'Dash 8 Q400', SF34: 'Saab 340', E190: 'Embraer E190',
 };
 
 export function flightAirline(callsign: string, route?: FlightRoute | null): string {
-  return route?.airline || airlineNames[callsign.slice(0, 3).toUpperCase()] || 'Aircraft overhead';
+  return route?.airline || airlines[callsign.slice(0, 3).toUpperCase()]?.[0] || 'Aircraft overhead';
+}
+
+export function flightAirlineCode(callsign: string, route?: FlightRoute | null): string | undefined {
+  if (route?.airlineCode && /^[A-Z0-9]{2}$/.test(route.airlineCode)) return route.airlineCode;
+  return airlines[callsign.slice(0, 3).toUpperCase()]?.[1];
+}
+
+export function flightAircraftModel(type: string, description?: string): string {
+  return aircraftModels[type.toUpperCase()] || description || type;
 }
 
 export function flightHeadline(identifier: string, route?: FlightRoute | null): string {
@@ -37,9 +54,9 @@ export function flightSettings(value: unknown): FlightSettings {
   const details = row.details as Partial<FlightDetails> | undefined;
   return { enabled: row.enabled === true, period: periodFrom(row.period as Period | undefined),
     lat: coordinate(row.lat, 85), lon: coordinate(row.lon, 180),
-    radius: bounded(row.radius, 1, 10, 3), seconds: bounded(row.seconds, 30, 300, 90),
+    radius: bounded(row.radius, 1, 10, 3), seconds: bounded(row.seconds, 30, 300, 90), size: bounded(row.size, 60, 150, 100),
     details: {
-      status: details?.status !== false, aircraft: details?.aircraft !== false, altitude: details?.altitude !== false,
+      code: details?.code !== false, aircraft: details?.aircraft !== false, altitude: details?.altitude !== false,
       distance: details?.distance !== false, route: details?.route !== false,
     },
   };
@@ -70,6 +87,7 @@ export function approaches(items: unknown[], site: Position, observed: number, n
     const id = clean(row.hex);
     if (!id || distance > radius || seconds < -12 || seconds > 32) continue;
     found.push({ id, callsign: clean(row.flight), type: clean(row.t), registration: clean(row.r),
+      model: typeof row.desc === 'string' ? row.desc.trim().slice(0, 80) : undefined,
       altitude: Math.round(alt * .3048), seconds, distance });
   }
   return found.sort((a, b) => Math.abs(a.seconds) - Math.abs(b.seconds));
@@ -112,7 +130,7 @@ export function estimatedRoute(raw: unknown, site?: Position): FlightRoute | nul
 
 export function standingFlightRoute(raw: unknown, callsign: string, site: Position): FlightRoute | null {
   const data = raw as { response?: { flightroute?: {
-    callsign_icao?: unknown; airline?: { name?: unknown }; origin?: RouteAirport; destination?: RouteAirport;
+    callsign_icao?: unknown; callsign_iata?: unknown; airline?: { name?: unknown; iata?: unknown }; origin?: RouteAirport; destination?: RouteAirport;
   } } } | null;
   const route = data?.response?.flightroute;
   if (route?.callsign_icao !== callsign) return null;
@@ -125,5 +143,10 @@ export function standingFlightRoute(raw: unknown, callsign: string, site: Positi
   const direction = routeDirection(nearOrigin, nearDestination);
   const name = route.airline?.name;
   const airline = typeof name === 'string' && name.length <= 80 ? name.trim() : undefined;
-  return { origin: origin.name, destination: destination.name, direction, airline, source: 'adsbdb' };
+  const iata = route.airline?.iata;
+  const flightCode = route.callsign_iata;
+  return { origin: origin.name, destination: destination.name, direction, airline,
+    ...(typeof iata === 'string' && /^[A-Z0-9]{2}$/.test(iata) && { airlineCode: iata }),
+    ...(typeof flightCode === 'string' && /^[A-Z0-9]{3,10}$/.test(flightCode) && { flightCode }),
+    source: 'adsbdb' };
 }
